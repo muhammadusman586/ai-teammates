@@ -2,7 +2,7 @@
   "mcpServers": {
     "trigger": {
       "args": [
-        "trigger.dev@4.7.3",
+        "trigger.dev@4.9.10",
         "mcp"
       ],
       "command": "npx"
