@@ -321,8 +321,8 @@ function DeleteBotButton({
           <AlertDialogTitle>Delete {bot.name}?</AlertDialogTitle>
           <AlertDialogDescription>
             This deletes {bot.name}, their chat, what they remember, and their
-            computer with everything saved on it. They also leave any group chats they are in.
-            You can&apos;t undo this.
+            computer with everything saved on it. They also leave any group
+            chats they are in. You can&apos;t undo this.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

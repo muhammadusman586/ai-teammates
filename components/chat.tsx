@@ -165,7 +165,7 @@ export function Chat({
         { ...user, messageId: user.id },
         { metadata: user.metadata }
       )
-    })
+    }, stop)
   }
 
   async function handleSubmit(message: PromptInputMessage) {
@@ -330,7 +330,12 @@ export function Chat({
             <div role="alert" className="flex items-center gap-3 text-sm">
               {replyError(error)}
               {prompt && (
-                <Button size="sm" variant="outline" onClick={retry}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="max-md:h-11 max-md:px-4"
+                  onClick={retry}
+                >
                   Retry
                 </Button>
               )}
