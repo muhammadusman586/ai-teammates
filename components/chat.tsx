@@ -49,14 +49,7 @@ import {
   PromptInputTextarea,
   PromptInputTools,
 } from "@/components/ai-elements/prompt-input"
-import {
-  Tool,
-  ToolContent,
-  ToolHeader,
-  ToolInput,
-  ToolOutput,
-  type ToolPart,
-} from "@/components/ai-elements/tool"
+import { ChatSteps } from "@/components/chat-steps"
 import type { BotListItem } from "@/queries/bot"
 import type { chatAgent, ChatUiMessage } from "@/trigger/chat"
 
@@ -231,6 +224,12 @@ function ChatView({
                       {bot.name}
                     </Badge>
                   )}
+                  {message.role === "assistant" && (
+                    <ChatSteps
+                      parts={message.parts}
+                      active={busy && message === last}
+                    />
+                  )}
                   {message.parts.map((part, i) => {
                     if (part.type === "text")
                       return (
@@ -249,7 +248,6 @@ function ChatView({
                         />
                       )
                     if (part.type === "tool-handoff")
-                      // A failed handoff only tells the model to answer itself, so it shows nothing
                       return (
                         part.state === "output-available" && (
                           <p
@@ -261,14 +259,6 @@ function ChatView({
                             {part.output.reason}
                           </p>
                         )
-                      )
-                    if (isToolUIPart(part))
-                      return (
-                        <ToolCall
-                          key={i}
-                          part={part}
-                          active={busy && message === last}
-                        />
                       )
                     return null
                   })}
@@ -369,38 +359,5 @@ function BotOption({ bot }: { bot?: BotListItem }) {
       <ChatAvatar seed={bot.avatar} className="size-4" />
       {bot.name}
     </>
-  )
-}
-
-function ToolCall({ part, active }: { part: ToolPart; active: boolean }) {
-  if (
-    !active &&
-    (part.state === "input-streaming" || part.state === "input-available")
-  ) {
-    return <p className="text-xs text-muted-foreground">Stopped</p>
-  }
-  // Screenshots are base64 blobs: viewScreen is for the model only, and showScreen renders as an image
-  const isScreenshot =
-    part.type === "tool-viewScreen" || part.type === "tool-showScreen"
-
-  return (
-    <Tool>
-      {part.type === "dynamic-tool" ? (
-        <ToolHeader
-          type={part.type}
-          state={part.state}
-          toolName={part.toolName}
-        />
-      ) : (
-        <ToolHeader type={part.type} state={part.state} />
-      )}
-      <ToolContent>
-        <ToolInput input={part.input} />
-        <ToolOutput
-          output={isScreenshot ? undefined : part.output}
-          errorText={part.errorText}
-        />
-      </ToolContent>
-    </Tool>
   )
 }
