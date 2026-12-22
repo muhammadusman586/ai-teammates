@@ -28,7 +28,7 @@ export async function getHome() {
     },
   })
 
-  const chats = found.filter((chat) => chat.members.length > 0)
+  const chats = found
 
   const team = chats.flatMap((chat) => {
     const bot = chat.kind === "direct" ? chat.members[0]?.bot : undefined

@@ -59,10 +59,12 @@ export function Chat({
   bots,
   teammate,
   draft,
+  locked,
 }: {
   chatId: string
   teammate?: Teammate
   draft?: string
+  locked?: string
   // The group's bots to pick from; empty for a direct chat
   bots: BotListItem[]
 }) {
@@ -103,6 +105,7 @@ export function Chat({
       bots={bots}
       teammate={teammate}
       draft={draft}
+      locked={locked}
     />
   )
 }
@@ -114,10 +117,12 @@ function ChatView({
   bots,
   teammate,
   draft,
+  locked,
 }: {
   chatId: string
   teammate?: Teammate
   draft?: string
+  locked?: string
   initialMessages: UIMessage[]
   transport: ReturnType<typeof useTriggerChatTransport>
   bots: BotListItem[]
@@ -312,8 +317,14 @@ function ChatView({
         <ConversationScrollButton />
       </Conversation>
       <div className="mx-auto w-full max-w-3xl p-4 pt-0">
+        {locked && (
+          <p role="status" className="mb-2 text-sm text-muted-foreground">
+            {locked}
+          </p>
+        )}
         <PromptInput onSubmit={handleSubmit}>
           <PromptInputTextarea
+            disabled={Boolean(locked)}
             value={input}
             onChange={(e) => setInput(e.currentTarget.value)}
           />
@@ -346,7 +357,7 @@ function ChatView({
             <PromptInputSubmit
               status={status === "error" ? "ready" : status}
               onStop={stopReply}
-              disabled={checking || (!input.trim() && !busy)}
+              disabled={Boolean(locked) || checking || (!input.trim() && !busy)}
               className="ms-auto"
             />
           </PromptInputFooter>
