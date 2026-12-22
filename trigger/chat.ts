@@ -10,6 +10,7 @@ import { eq } from "drizzle-orm"
 import { z } from "zod"
 
 import { db } from "@/db"
+import { updateChatPreview } from "@/db/chat-preview"
 import { chats } from "@/db/schema"
 import { reserveMessage } from "@/db/usage"
 import { limits } from "@/lib/usage-limits"
@@ -48,7 +49,7 @@ export const chatAgent = chat.agent({
     })
   },
   // Per turn, not per run: in a group chat each message can go to a different bot
-  onTurnStart: async ({ chatId, clientData }) => {
+  onTurnStart: async ({ chatId, clientData, uiMessages }) => {
     if (chatId !== team.chatId) throw new Error("Invalid chat")
     const found = await db.query.chats.findFirst({
       where: eq(chats.id, chatId),
@@ -75,12 +76,16 @@ export const chatAgent = chat.agent({
     const bot = clientData?.botId
       ? found.members.find((m) => m.botId === clientData.botId)?.bot
       : found.members[0]?.bot
-    if (!bot) throw new Error(`No such bot in chat ${chatId}`)
+    if (!bot) throw new Error("teammate-unavailable")
 
     const limit = await reserveMessage(found.userId).catch(() => {
       throw new Error("Could not check message usage")
     })
-    if (limit) throw new Error(`usage:${limit.scope}:${limit.retryAt.getTime()}`)
+    if (limit)
+      throw new Error(`usage:${limit.scope}:${limit.retryAt.getTime()}`)
+
+    const prompt = uiMessages.at(-1)
+    if (prompt?.role === "user") await updateChatPreview(chatId, prompt)
 
     team.kind = found.kind
     team.name = found.name
@@ -97,6 +102,21 @@ export const chatAgent = chat.agent({
           : undefined,
     })
     chat.prompt.set(instructionsFor(bot))
+  },
+  onBeforeTurnComplete: async ({
+    chatId,
+    responseMessage,
+    stopped,
+    finishReason,
+  }) => {
+    if (
+      chatId === team.chatId &&
+      !stopped &&
+      finishReason !== "error" &&
+      responseMessage?.role === "assistant"
+    ) {
+      await updateChatPreview(chatId, responseMessage)
+    }
   },
   // streamText from the run argument, not from "ai", so the managed options apply
   run: async ({ messages, tools, signal, streamText }) => {
