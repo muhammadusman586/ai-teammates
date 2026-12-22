@@ -226,3 +226,89 @@ test("only the active chat moves on a prompt and again on a plain text reply", a
     )
   )
 })
+
+for (const kind of ["direct", "group"] as const) {
+  test(`${kind} chat sends bounded web search requests and streams citations`, async (t) => {
+    const { searchResponse } = await import("./search-stream")
+    const { chatAgent } = await import("@/trigger/chat")
+    const { chatMembers } = await import("@/db/schema")
+    const [chat] = await db
+      .insert(chats)
+      .values({ userId: "owner", kind, name: "Test" })
+      .returning()
+    const ids = kind === "group" ? ["one", "two"] : ["one"]
+    await db
+      .insert(bots)
+      .values(ids.map((id) => ({ ...bot, id, userId: "owner", name: id })))
+    await db
+      .insert(chatMembers)
+      .values(ids.map((botId) => ({ botId, chatId: chat.id })))
+
+    const requests: {
+      model: string
+      max_tool_calls?: number
+      tools: { type: string; name?: string }[]
+    }[] = []
+    t.mock.method(
+      globalThis,
+      "fetch",
+      async (_url: unknown, options: RequestInit) => {
+        requests.push(JSON.parse(String(options.body)))
+        if (kind === "group" && requests.length <= 2) {
+          return searchResponse(
+            3 - requests.length,
+            requests.length === 1 ? "two" : "one"
+          )
+        }
+        return searchResponse(kind === "direct" ? 1 : 0)
+      }
+    )
+    process.env.OPENAI_API_KEY = "offline"
+    const agent = mockChatAgent(chatAgent, {
+      chatId: chat.id,
+      clientData: { botId: "one" },
+    })
+    try {
+      const turn = await agent.sendMessage({
+        id: "u",
+        role: "user",
+        parts: [{ type: "text", text: "News?" }],
+      })
+      assert.deepEqual(
+        turn.chunks.filter((c) => c.type === "error"),
+        []
+      )
+      assert.deepEqual(
+        requests.map((req) => req.max_tool_calls),
+        kind === "direct" ? [3] : [3, 1, undefined]
+      )
+      assert.deepEqual(
+        requests.map((req) =>
+          req.tools.some((tool) => tool.type === "web_search")
+        ),
+        kind === "direct" ? [true] : [true, true, false]
+      )
+      assert.ok(
+        requests.every(
+          (req) =>
+            req.model === "gpt-6.1-sol" &&
+            req.tools.some((tool) => tool.name === "handoff") ===
+              (kind === "group")
+        )
+      )
+      assert.ok(
+        turn.chunks.some(
+          (c) => c.type === "source-url" && c.url === "https://example.org/news"
+        )
+      )
+      assert.ok(
+        turn.chunks.some(
+          (c) => c.type === "text-end" && c.citations?.length === 1
+        )
+      )
+    } finally {
+      delete process.env.OPENAI_API_KEY
+      await agent.close()
+    }
+  })
+}

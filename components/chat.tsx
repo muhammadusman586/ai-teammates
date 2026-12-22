@@ -52,6 +52,7 @@ import {
   PromptInputTextarea,
   PromptInputTools,
 } from "@/components/ai-elements/prompt-input"
+import { ChatSources, citedText } from "@/components/chat-sources"
 import { ChatSteps } from "@/components/chat-steps"
 import type { BotListItem } from "@/queries/bot"
 import type { chatAgent, ChatUiMessage } from "@/trigger/chat"
@@ -251,7 +252,9 @@ export function Chat({
                   {message.parts.map((part, i) => {
                     if (part.type === "text")
                       return (
-                        <MessageResponse key={i}>{part.text}</MessageResponse>
+                        <MessageResponse key={i}>
+                          {citedText(part)}
+                        </MessageResponse>
                       )
                     if (
                       part.type === "tool-showScreen" &&
@@ -280,6 +283,9 @@ export function Chat({
                       )
                     return null
                   })}
+                  {message.role === "assistant" && (
+                    <ChatSources parts={message.parts} />
+                  )}
                 </MessageContent>
               </Message>
             )
