@@ -496,6 +496,7 @@ export type PromptInputProps = Omit<
   multiple?: boolean;
   // When true, accepts drops anywhere on document. Default false (opt-in).
   globalDrop?: boolean;
+  onFiles?: (files: File[]) => void;
   // Render a hidden input with given name and keep it in sync for native form posts. Default false.
   syncHiddenInput?: boolean;
   // Minimal constraints
@@ -517,6 +518,7 @@ export const PromptInput = ({
   accept,
   multiple,
   globalDrop,
+  onFiles,
   syncHiddenInput,
   maxFiles,
   maxFileSize,
@@ -579,6 +581,7 @@ export const PromptInput = ({
   const addLocal = useCallback(
     (fileList: File[] | FileList) => {
       const incoming = [...fileList];
+      if (onFiles) return onFiles(incoming);
       const accepted = incoming.filter((f) => matchesAccept(f));
       if (incoming.length && accepted.length === 0) {
         onError?.({
@@ -624,7 +627,7 @@ export const PromptInput = ({
         return [...prev, ...next];
       });
     },
-    [matchesAccept, maxFiles, maxFileSize, onError]
+    [matchesAccept, maxFiles, maxFileSize, onError, onFiles]
   );
 
   const removeLocal = useCallback(
