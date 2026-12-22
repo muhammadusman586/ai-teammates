@@ -21,6 +21,8 @@ import {
 } from "@/components/ai-elements/conversation"
 import { ChatAvatar } from "@/components/chat-avatar"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Spinner } from "@/components/ui/spinner"
 import { Image } from "@/components/ai-elements/image"
 import {
   Message,
@@ -93,14 +95,37 @@ function ChatView({
 }) {
   const [input, setInput] = useState("")
   const [botId, setBotId] = useState(bots[0]?.id)
-  const { messages, sendMessage, status, stop } = useChat<ChatUiMessage>({
-    id: chatId,
-    messages: initialMessages as ChatUiMessage[],
-    transport,
-  })
+  const { messages, sendMessage, status, stop, error, regenerate } =
+    useChat<ChatUiMessage>({
+      id: chatId,
+      messages: initialMessages as ChatUiMessage[],
+      transport,
+    })
+
+  const busy = status === "submitted" || status === "streaming"
+  const last = messages.at(-1)
+  const thinking =
+    busy &&
+    (last?.role !== "assistant" ||
+      !last.parts.some(
+        (part) =>
+          (part.type === "text" && part.text.trim()) ||
+          (part.type === "tool-handoff"
+            ? part.state === "output-available"
+            : isToolUIPart(part))
+      ))
+  const prompt =
+    error && messages.findLast((message) => message.role === "user")
+
+  function retry() {
+    if (!prompt || busy) return
+    const options = { metadata: prompt.metadata }
+    if (last?.role === "assistant") return regenerate(options)
+    return sendMessage({ ...prompt, messageId: prompt.id }, options)
+  }
 
   const handleSubmit = (message: PromptInputMessage) => {
-    if (!message.text.trim()) return
+    if (busy || !message.text.trim()) return
     // The turn's metadata tells the agent who answers; the message's own is saved with it for the badge
     sendMessage(
       { text: message.text, metadata: { botId } },
@@ -172,6 +197,24 @@ function ChatView({
               </Message>
             )
           })}
+          {thinking && (
+            <p
+              role="status"
+              className="flex items-center gap-2 text-sm text-muted-foreground"
+            >
+              <Spinner className="size-3.5" /> Thinking…
+            </p>
+          )}
+          {error && (
+            <div role="alert" className="flex items-center gap-3 text-sm">
+              {replyError(error)}
+              {prompt && (
+                <Button size="sm" variant="outline" onClick={retry}>
+                  Retry
+                </Button>
+              )}
+            </div>
+          )}
         </ConversationContent>
         <ConversationScrollButton />
       </Conversation>
@@ -208,9 +251,9 @@ function ChatView({
               </PromptInputTools>
             )}
             <PromptInputSubmit
-              status={status}
+              status={status === "error" ? "ready" : status}
               onStop={stop}
-              disabled={!input.trim() && status === "ready"}
+              disabled={!input.trim() && !busy}
               className="ms-auto"
             />
           </PromptInputFooter>
@@ -218,6 +261,17 @@ function ChatView({
       </div>
     </div>
   )
+}
+
+function replyError(error: Error) {
+  const match = /^usage:(app|user):(\d{13})$/.exec(error.message)
+  if (!match) return "We couldn’t finish the reply. Please try again."
+  const reason =
+    match[1] === "app"
+      ? "The app has reached its daily message limit."
+      : "You’ve reached your message limit for the last 24 hours."
+  const reset = new Date(Number(match[2]) + (match[1] === "user" ? 1000 : 0))
+  return `${reason} Try again at ${reset.toLocaleString()}.`
 }
 
 function BotOption({ bot }: { bot?: BotListItem }) {

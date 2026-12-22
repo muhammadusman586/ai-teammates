@@ -81,3 +81,13 @@ export const chatMembersRelations = relations(chatMembers, ({ one }) => ({
   chat: one(chats, { fields: [chatMembers.chatId], references: [chats.id] }),
   bot: one(bots, { fields: [chatMembers.botId], references: [bots.id] }),
 }));
+
+export const messageUsage = pgTable(
+  "message_usage",
+  {
+    id: text().primaryKey().$defaultFn(() => nanoid()),
+    userId: text("user_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [index("message_usage_created_at_idx").on(t.createdAt)]
+);
