@@ -128,9 +128,9 @@ DAYTONA_API_URL=https://app.daytona.io/api
 **3. Push the schema and run**
 
 ```bash
-npm run db:push            # create the tables
-npm run dev                # terminal 1: Next.js
-npx trigger.dev@4.7.3 dev  # terminal 2: Trigger.dev tasks
+npm run db:push             # create the tables
+npm run dev                 # terminal 1: Next.js
+npx trigger.dev@4.9.10 dev  # terminal 2: Trigger.dev tasks
 ```
 
 Open [http://localhost:3000](http://localhost:3000), sign up and create your first teammate.
@@ -161,7 +161,7 @@ Pushing `main` redeploys the `ai-teammates` service. Copy the variables from `.e
 **2. Deploy the tasks to Trigger.dev**
 
 ```bash
-npx trigger.dev@4.7.3 deploy
+npx trigger.dev@4.9.10 deploy
 ```
 
 **3. Give the tasks their variables**
