@@ -31,12 +31,12 @@ export function BotDesktop({
   const title = `${name}'s screen`
 
   return (
-    <div className="flex flex-col gap-3 p-4">
+    <div className="flex flex-col gap-3 p-4 max-md:min-h-0 max-md:flex-1 max-md:p-0">
       <Button
         variant="ghost"
         size="icon-sm"
         aria-label="Reload screen"
-        className="self-end"
+        className="self-end max-md:me-2 max-md:mt-2"
         onClick={() => setFrame((f) => ({ src: latestUrl, key: f.key + 1 }))}
       >
         <RefreshCwIcon />
@@ -50,7 +50,7 @@ export function BotDesktop({
       >
         <div
           ref={setFrameSlot}
-          className="relative aspect-4/3 w-full overflow-hidden rounded-xl border bg-muted"
+          className="relative aspect-4/3 w-full overflow-hidden rounded-xl border bg-muted max-md:aspect-auto max-md:min-h-0 max-md:flex-1 max-md:rounded-none max-md:border-0"
         >
           {/* The popup lives in the panel even when closed, so the one iframe is never moved (moving reloads it) */}
           {frameSlot && (
@@ -61,7 +61,7 @@ export function BotDesktop({
                 // Closed, it's only a preview: the trigger is what assistive tech should find
                 aria-hidden={!open}
                 initialFocus={iframe}
-                className="group absolute inset-2 flex flex-col outline-none data-open:fixed data-open:inset-4 data-open:z-50 data-open:gap-2 data-open:rounded-xl data-open:bg-popover data-open:p-2 data-open:text-popover-foreground data-open:ring-1 data-open:ring-foreground/10"
+                className="group absolute inset-2 flex flex-col outline-none max-md:inset-0 data-open:fixed data-open:inset-4 data-open:z-50 data-open:gap-2 data-open:rounded-xl data-open:bg-popover data-open:p-2 data-open:text-popover-foreground data-open:ring-1 data-open:ring-foreground/10"
               >
                 <div className="hidden items-center justify-between ps-2 group-data-open:flex">
                   <DialogTitle>{title}</DialogTitle>
@@ -80,7 +80,7 @@ export function BotDesktop({
                   allow="clipboard-read; clipboard-write"
                   // The trigger stands in for the preview until it's opened
                   tabIndex={open ? 0 : -1}
-                  className="min-h-0 flex-1 rounded-lg"
+                  className="min-h-0 flex-1 rounded-lg max-md:rounded-none"
                 />
               </DialogPrimitive.Popup>
             </DialogPortal>
@@ -88,11 +88,13 @@ export function BotDesktop({
           <DialogTrigger
             aria-label={`Open ${title}`}
             // The portal appends after this, so lift the trigger over the closed preview
-            className="absolute inset-0 z-10 cursor-zoom-in rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="absolute inset-0 z-10 cursor-zoom-in rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:hidden"
           />
         </div>
       </Dialog>
-      <p className="text-center text-sm text-muted-foreground">{title}</p>
+      <p className="text-center text-sm text-muted-foreground max-md:hidden">
+        {title}
+      </p>
     </div>
   )
 }
