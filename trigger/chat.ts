@@ -11,6 +11,8 @@ import { z } from "zod"
 
 import { db } from "@/db"
 import { chats } from "@/db/schema"
+import { reserveMessage } from "@/db/usage"
+import { limits } from "@/lib/usage-limits"
 
 import { computer, computerTools } from "./computer"
 import { currentBot, instructionsFor, team, teamTools } from "./team"
@@ -34,9 +36,10 @@ export const chatAgent = chat.agent({
   // On the config too, so each tool's toModelOutput (screenshots as images) survives later turns
   tools,
   // chat.local must be initialized in onBoot; onTurnStart points it at the turn's bot
-  onBoot: () => {
+  onBoot: ({ chatId }) => {
     computer.init({ sandboxId: null })
     team.init({
+      chatId,
       kind: "direct",
       name: null,
       members: [],
@@ -46,9 +49,10 @@ export const chatAgent = chat.agent({
   },
   // Per turn, not per run: in a group chat each message can go to a different bot
   onTurnStart: async ({ chatId, clientData }) => {
+    if (chatId !== team.chatId) throw new Error("Invalid chat")
     const found = await db.query.chats.findFirst({
       where: eq(chats.id, chatId),
-      columns: { kind: true, name: true },
+      columns: { userId: true, kind: true, name: true },
       with: {
         members: {
           orderBy: (members, { asc }) => [asc(members.joinedAt)],
@@ -73,6 +77,11 @@ export const chatAgent = chat.agent({
       : found.members[0]?.bot
     if (!bot) throw new Error(`No such bot in chat ${chatId}`)
 
+    const limit = await reserveMessage(found.userId).catch(() => {
+      throw new Error("Could not check message usage")
+    })
+    if (limit) throw new Error(`usage:${limit.scope}:${limit.retryAt.getTime()}`)
+
     team.kind = found.kind
     team.name = found.name
     team.members = found.members.map((m) => m.bot)
@@ -81,6 +90,7 @@ export const chatAgent = chat.agent({
     computer.sandboxId = bot.sandboxId
     // Read at the end of the stream too, so a handed-off reply is stamped with the teammate who wrote it
     chat.setUIMessageStreamOptions({
+      onError: () => "Could not finish the reply",
       messageMetadata: ({ part }) =>
         part.type === "start" || part.type === "finish"
           ? { botId: team.botId }
@@ -102,7 +112,7 @@ export const chatAgent = chat.agent({
           ? undefined
           : { system: instructionsFor(currentBot()) },
       // The default is one step; computer use needs a look-act-look loop
-      stopWhen: stepCountIs(50),
+      stopWhen: stepCountIs(limits.steps),
       abortSignal: signal,
     })
   },

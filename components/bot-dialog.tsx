@@ -106,7 +106,13 @@ function BotForm({ bot, onDone }: { bot?: Bot; onDone: () => void }) {
   async function onSubmit(values: Parameters<typeof createBot>[0]) {
     try {
       if (bot) await updateBot(bot.id, values)
-      else await createBot(values)
+      else {
+        const result = await createBot(values)
+        if (result.error) {
+          form.setError("root", { message: result.error })
+          return
+        }
+      }
       toast.add({ title: bot ? "Bot updated" : "Bot created", type: "success" })
       onDone()
     } catch {
@@ -234,6 +240,7 @@ function BotForm({ bot, onDone }: { bot?: Bot; onDone: () => void }) {
             </Field>
           )}
         />
+        <FieldError>{form.formState.errors.root?.message}</FieldError>
       </FieldGroup>
       <DialogFooter>
         {bot && <DeleteBotButton bot={bot} onDeleted={onDone} />}

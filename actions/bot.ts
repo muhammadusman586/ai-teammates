@@ -8,6 +8,7 @@ import type { z } from "zod"
 
 import { db } from "@/db"
 import { bots, chatMembers, chats, insertBotSchema } from "@/db/schema"
+import { createBotWithSandbox } from "@/db/usage"
 import { daytona } from "@/lib/daytona"
 
 export async function createBot(input: z.input<typeof insertBotSchema>) {
@@ -15,28 +16,8 @@ export async function createBot(input: z.input<typeof insertBotSchema>) {
   // Server Actions are public endpoints: re-validate what the client sent
   const values = insertBotSchema.parse(input)
 
-  const sandbox = await daytona.create()
-
-  // node-postgres has no db.batch (neon-http only); a transaction gives the same all-or-nothing write
-  const created = await db
-    .transaction(async (tx) => {
-      const [bot] = await tx
-        .insert(bots)
-        .values({ ...values, userId, sandboxId: sandbox.id })
-        .returning({ id: bots.id })
-      const [chat] = await tx
-        .insert(chats)
-        .values({ userId, kind: "direct" })
-        .returning({ id: chats.id })
-      await tx.insert(chatMembers).values({ chatId: chat.id, botId: bot.id })
-
-      return { botId: bot.id, chatId: chat.id }
-    })
-    .catch(async (error) => {
-      // No bot row points at the sandbox, so nothing would ever delete it
-      await sandbox.delete()
-      throw error
-    })
+  const created = await createBotWithSandbox(userId, values, daytona)
+  if (created.error) return created
 
   // The sidebar's chat list is rendered by the layout, so re-render it to show the new chat
   refresh()

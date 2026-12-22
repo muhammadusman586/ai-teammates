@@ -13,6 +13,7 @@ type Bot = Pick<
 
 // Set in onTurnStart from the chat's members; handoff moves botId to a teammate mid-turn
 export const team = chat.local<{
+  chatId: string
   kind: "direct" | "group"
   name: string | null
   members: Bot[]
