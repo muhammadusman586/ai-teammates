@@ -5,6 +5,7 @@ import { useState } from "react"
 import type { ToolPart } from "@/components/ai-elements/tool"
 
 const names: Record<string, string> = {
+  web_search: "Searched the web",
   bash: "Run a command",
   readFile: "Read a file",
   writeFile: "Save a file",
@@ -82,6 +83,13 @@ export function ChatSteps({
     .map((part) => ({ part, status: statusOf(part, active) }))
   if (!steps.length) return null
 
+  const searches = steps.filter(
+    ({ part }) => getToolName(part) === "web_search"
+  ).length
+  let label = active ? "Working on its computer" : "Worked on its computer"
+  if (searches === steps.length)
+    label = active ? "Searching the web" : "Searched the web"
+  else if (searches) label = active ? "Working" : "Work summary"
   const failed = steps.filter(
     (step) => step.status === "Failed" || step.status === "Denied"
   ).length
@@ -91,8 +99,7 @@ export function ChatSteps({
       <summary className="flex cursor-pointer list-none items-center gap-1.5 py-1.5 text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
         <ChevronRightIcon className="size-3.5 shrink-0 group-open/steps:rotate-90 motion-safe:transition-transform" />
         <span>
-          {active ? "Working on its computer" : "Worked on its computer"} ·{" "}
-          {steps.length} {steps.length === 1 ? "step" : "steps"}
+          {label} · {steps.length} {steps.length === 1 ? "step" : "steps"}
           {failed > 0 && (
             <span className="text-destructive"> · {failed} failed</span>
           )}
