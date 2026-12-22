@@ -54,6 +54,7 @@ import {
   PromptInputTextarea,
   PromptInputTools,
 } from "@/components/ai-elements/prompt-input"
+import { isMemoryTool, MemoryNote } from "@/components/chat-memory"
 import { ChatSources, citedText } from "@/components/chat-sources"
 import { ChatSteps } from "@/components/chat-steps"
 import type { BotListItem } from "@/queries/bot"
@@ -287,6 +288,8 @@ export function Chat({
                           alt="Screenshot of the bot's screen"
                         />
                       )
+                    if (isMemoryTool(part))
+                      return <MemoryNote key={i} part={part} />
                     if (part.type === "tool-handoff")
                       return (
                         part.state === "output-available" && (
