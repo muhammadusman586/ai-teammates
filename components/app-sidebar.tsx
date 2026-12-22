@@ -92,11 +92,11 @@ export function AppSidebar({
           <DropdownMenuContent align="end" className="w-auto">
             <DropdownMenuItem onClick={() => setBotDialogOpen(true)}>
               <PlusIcon />
-              Create new bot
+              New teammate
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => setGroupDialogOpen(true)}>
               <UsersIcon />
-              Create group chat
+              New group chat
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -182,9 +182,9 @@ export function AppSidebar({
                       seeds={chatSeeds(chat)}
                       className="group-data-[collapsible=icon]:size-5"
                     />
-                    <div className="grid flex-1 text-left leading-tight">
-                      <div className="flex items-baseline gap-2">
-                        <span className="truncate font-medium">
+                    <div className="grid min-w-0 flex-1 text-left leading-tight">
+                      <div className="flex min-w-0 items-baseline gap-2">
+                        <span className="min-w-0 truncate font-medium">
                           {chatName(chat)}
                         </span>
                         {/* Relative time differs between the server render and hydration */}
