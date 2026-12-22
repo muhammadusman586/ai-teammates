@@ -7,7 +7,8 @@ import {
 } from "@trigger.dev/sdk/chat/react"
 import { isToolUIPart, type UIMessage } from "ai"
 import { ForwardIcon } from "lucide-react"
-import { useState } from "react"
+import { useRouter } from "next/navigation"
+import { useRef, useState } from "react"
 
 import {
   loadTranscript,
@@ -19,6 +20,12 @@ import {
   ConversationContent,
   ConversationScrollButton,
 } from "@/components/ai-elements/conversation"
+import {
+  createTurnGuard,
+  rememberTurn,
+  restoreTurn,
+} from "@/components/chat-turn"
+import { isChatMember } from "@/queries/chat-member"
 import { ChatAvatar } from "@/components/chat-avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -63,15 +70,33 @@ export function Chat({
 }) {
   const transport = useTriggerChatTransport<typeof chatAgent>({
     task: "chat",
+    onSessionChange: rememberTurn,
     accessToken: ({ chatId }) => mintChatAccessToken(chatId),
     startSession: ({ chatId }) => startChatSession({ chatId }),
   })
-  const { messages, isLoading } = useLoadTranscript(chatId, loadTranscript, {
-    transport,
-  })
+  const { messages, isLoading, error } = useLoadTranscript(
+    chatId,
+    async (params) => {
+      const transcript = await loadTranscript(params)
+      await restoreTurn(
+        transport,
+        params.chatId,
+        transcript,
+        mintChatAccessToken
+      )
+      return transcript
+    },
+    { transport }
+  )
 
   // useChat takes its initial messages once, so mount it only after the transcript loads
   if (isLoading) return null
+  if (error)
+    return (
+      <p role="alert" className="p-4 text-sm">
+        Couldn’t load this chat. Please reload.
+      </p>
+    )
   return (
     <ChatView
       chatId={chatId}
@@ -94,12 +119,23 @@ function ChatView({
   bots: BotListItem[]
 }) {
   const [input, setInput] = useState("")
-  const [botId, setBotId] = useState(bots[0]?.id)
+  const router = useRouter()
+  const [selected, setBotId] = useState(bots[0]?.id)
+  const botId = bots.find((bot) => bot.id === selected)?.id ?? bots[0]?.id
+  const [sendError, setSendError] = useState("")
+  const [checking, setChecking] = useState(false)
+  const [sendOnce] = useState(createTurnGuard)
+  const resuming = useRef(Boolean(transport.getSession(chatId)))
   const { messages, sendMessage, status, stop, error, regenerate } =
     useChat<ChatUiMessage>({
       id: chatId,
       messages: initialMessages as ChatUiMessage[],
       transport,
+      resume: true,
+      onFinish: () => {
+        resuming.current = false
+        router.refresh()
+      },
     })
 
   const busy = status === "submitted" || status === "streaming"
@@ -115,23 +151,60 @@ function ChatView({
             : isToolUIPart(part))
       ))
   const prompt =
-    error && messages.findLast((message) => message.role === "user")
+    error &&
+    error.message !== "teammate-unavailable" &&
+    messages.findLast((message) => message.role === "user")
 
   function retry() {
     if (!prompt || busy) return
     const options = { metadata: prompt.metadata }
-    if (last?.role === "assistant") return regenerate(options)
-    return sendMessage({ ...prompt, messageId: prompt.id }, options)
+    return sendOnce(() =>
+      last?.role === "assistant"
+        ? regenerate(options)
+        : sendMessage({ ...prompt, messageId: prompt.id }, options)
+    )
   }
 
-  const handleSubmit = (message: PromptInputMessage) => {
+  async function handleSubmit(message: PromptInputMessage) {
     if (busy || !message.text.trim()) return
-    // The turn's metadata tells the agent who answers; the message's own is saved with it for the badge
-    sendMessage(
-      { text: message.text, metadata: { botId } },
-      { metadata: { botId } }
-    )
-    setInput("")
+    return sendOnce(async () => {
+      setSendError("")
+      try {
+        if (selected && !botId) {
+          setSendError("There are no teammates left in this chat.")
+          return
+        }
+        if (botId) {
+          setChecking(true)
+          if (!(await isChatMember(chatId, botId))) {
+            setSendError(unavailable)
+            router.refresh()
+            return
+          }
+        }
+        setChecking(false)
+        setInput((draft) => (draft === message.text ? "" : draft))
+        await sendMessage(
+          { text: message.text, metadata: { botId } },
+          { metadata: { botId } }
+        )
+      } catch {
+        setSendError("Couldn’t send your message. Please try again.")
+      } finally {
+        setChecking(false)
+      }
+    })
+  }
+
+  function stopReply() {
+    rememberTurn(chatId, null)
+    if (resuming.current) {
+      void transport.stopGeneration(chatId).then((sent) => {
+        if (!sent) void stop()
+      })
+    } else {
+      void stop()
+    }
   }
 
   return (
@@ -190,7 +263,13 @@ function ChatView({
                         )
                       )
                     if (isToolUIPart(part))
-                      return <ToolCall key={i} part={part} />
+                      return (
+                        <ToolCall
+                          key={i}
+                          part={part}
+                          active={busy && message === last}
+                        />
+                      )
                     return null
                   })}
                 </MessageContent>
@@ -205,7 +284,12 @@ function ChatView({
               <Spinner className="size-3.5" /> Thinking…
             </p>
           )}
-          {error && (
+          {sendError && (
+            <p role="alert" className="text-sm">
+              {sendError}
+            </p>
+          )}
+          {!sendError && error && (
             <div role="alert" className="flex items-center gap-3 text-sm">
               {replyError(error)}
               {prompt && (
@@ -252,8 +336,8 @@ function ChatView({
             )}
             <PromptInputSubmit
               status={status === "error" ? "ready" : status}
-              onStop={stop}
-              disabled={!input.trim() && !busy}
+              onStop={stopReply}
+              disabled={checking || (!input.trim() && !busy)}
               className="ms-auto"
             />
           </PromptInputFooter>
@@ -263,7 +347,11 @@ function ChatView({
   )
 }
 
+const unavailable =
+  "That teammate is no longer in this chat. Choose another teammate."
+
 function replyError(error: Error) {
+  if (error.message === "teammate-unavailable") return unavailable
   const match = /^usage:(app|user):(\d{13})$/.exec(error.message)
   if (!match) return "We couldn’t finish the reply. Please try again."
   const reason =
@@ -284,7 +372,13 @@ function BotOption({ bot }: { bot?: BotListItem }) {
   )
 }
 
-function ToolCall({ part }: { part: ToolPart }) {
+function ToolCall({ part, active }: { part: ToolPart; active: boolean }) {
+  if (
+    !active &&
+    (part.state === "input-streaming" || part.state === "input-available")
+  ) {
+    return <p className="text-xs text-muted-foreground">Stopped</p>
+  }
   // Screenshots are base64 blobs: viewScreen is for the model only, and showScreen renders as an image
   const isScreenshot =
     part.type === "tool-viewScreen" || part.type === "tool-showScreen"

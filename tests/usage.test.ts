@@ -140,3 +140,89 @@ test("the agent rejects direct sends and regenerations before model output", asy
     await agent.close()
   }
 })
+
+test("a deleted group member rejects the turn before usage or preview writes", async () => {
+  const { chatAgent } = await import("@/trigger/chat")
+  const { chatMembers } = await import("@/db/schema")
+  const [group] = await db
+    .insert(chats)
+    .values({ userId: "owner", kind: "group", name: "Group" })
+    .returning()
+  const members = await db
+    .insert(bots)
+    .values(
+      ["removed", "remaining"].map((id) => ({ ...bot, id, userId: "owner" }))
+    )
+    .returning()
+  await db
+    .insert(chatMembers)
+    .values(members.map((member) => ({ chatId: group.id, botId: member.id })))
+  await db.delete(bots).where(sql`${bots.id} = 'removed'`)
+  const agent = mockChatAgent(chatAgent, {
+    chatId: group.id,
+    clientData: { botId: "removed" },
+  })
+  try {
+    const turn = await agent.sendMessage({
+      id: "u",
+      role: "user",
+      parts: [{ type: "text", text: "hello" }],
+    })
+    assert.equal(
+      turn.chunks.find((chunk) => chunk.type === "error")?.errorText,
+      "teammate-unavailable"
+    )
+    assert.equal(await db.$count(messageUsage), 0)
+    assert.equal((await db.query.chats.findFirst())?.lastMessagePreview, null)
+  } finally {
+    await agent.close()
+  }
+})
+
+test("only the active chat moves on a prompt and again on a plain text reply", async () => {
+  const { updateChatPreview } = await import("@/db/chat-preview")
+  const original = await db
+    .insert(chats)
+    .values(
+      ["owner", "owner", "other"].map((userId) => ({
+        userId,
+        lastMessageAt: new Date(0),
+      }))
+    )
+    .returning()
+  const [target] = original
+  await updateChatPreview(target.id, {
+    id: "user",
+    role: "user",
+    parts: [{ type: "text", text: " first\n  message " }],
+  })
+  const read = () =>
+    db.query.chats.findMany({
+      orderBy: (c, { desc }) => [desc(c.lastMessageAt)],
+    })
+  const [prompt] = await read()
+  assert.ok(prompt.lastMessageAt.getTime() > 0)
+  await db
+    .update(chats)
+    .set({ lastMessageAt: new Date(0) })
+    .where(sql`${chats.id} = ${target.id}`)
+  assert.equal(prompt.id, target.id)
+  assert.equal(prompt.lastMessagePreview, "first message")
+  await updateChatPreview(target.id, {
+    id: "reply",
+    role: "assistant",
+    parts: [
+      { type: "reasoning", text: "private" },
+      { type: "text", text: "**Read** [this](https://example.org)" },
+      { type: "text", text: "x".repeat(200) },
+    ],
+  })
+  const [reply, ...others] = await read()
+  assert.equal(reply.lastMessagePreview, "Read this " + "x".repeat(110))
+  assert.ok(reply.lastMessageAt.getTime() > 0)
+  assert.ok(
+    others.every(
+      (c) => c.lastMessagePreview === null && c.lastMessageAt.getTime() === 0
+    )
+  )
+})
