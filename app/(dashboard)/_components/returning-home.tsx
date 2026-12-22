@@ -8,6 +8,7 @@ import { ChatAvatar } from "@/components/chat-avatar"
 import { GroupChatAvatar } from "@/components/group-chat-avatar"
 import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
+import { previewText } from "@/lib/preview-text"
 import { draftHref, pickStarters } from "@/lib/starters"
 import type { getHome } from "../data"
 
@@ -75,7 +76,7 @@ export function ReturningHome({ team, recent, hasGroup }: Home) {
               {recent.map((chat) => {
                 const bots = chat.members.map((m) => m.bot)
                 const name = chat.name ?? bots[0]?.name ?? ""
-                const preview = chat.lastMessagePreview?.trim()
+                const preview = previewText(chat.lastMessagePreview ?? "")
                 return (
                   <li key={chat.id}>
                     <Link href={`/chats/${chat.id}`} className={row}>

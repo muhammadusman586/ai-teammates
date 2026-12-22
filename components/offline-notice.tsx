@@ -23,7 +23,12 @@ export function OfflineNotice({
           : "Your teammates were offline for too long to pick this up."}
       </p>
       {wait === "expired" && (
-        <Button size="sm" variant="outline" onClick={onRetry}>
+        <Button
+          size="sm"
+          variant="outline"
+          className="max-md:h-11 max-md:px-4"
+          onClick={onRetry}
+        >
           Retry
         </Button>
       )}
