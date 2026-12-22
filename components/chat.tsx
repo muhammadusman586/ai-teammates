@@ -157,10 +157,17 @@ export function Chat({
   function resend() {
     const user = messages.findLast((message) => message.role === "user")
     if (!user) return
-    pending.current = undefined
     rememberTurn(chatId, null)
     return sendOnce(async () => {
       await stop()
+      pending.current = {
+        id: user.id,
+        text: user.parts
+          .filter((part) => part.type === "text")
+          .map((part) => part.text)
+          .join("\n"),
+        botId: user.metadata?.botId,
+      }
       await sendMessage(
         { ...user, messageId: user.id },
         { metadata: user.metadata }
