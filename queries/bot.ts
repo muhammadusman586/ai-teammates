@@ -37,6 +37,6 @@ export async function getBots() {
   return db.query.bots.findMany({
     where: (bots, { eq }) => eq(bots.userId, userId),
     orderBy: (bots, { asc }) => [asc(bots.createdAt)],
-    columns: { id: true, name: true, avatar: true },
+    columns: { id: true, name: true, avatar: true, job: true },
   })
 }
