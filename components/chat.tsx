@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation"
 import { useRef, useState } from "react"
 
 import {
+  abandonChatRun,
   loadTranscript,
   mintChatAccessToken,
   startChatSession,
@@ -26,6 +27,7 @@ import {
   type PendingPrompt,
   rememberTurn,
   restoreTurn,
+  resendPrompt,
 } from "@/components/chat-turn"
 import {
   AttachButton,
@@ -168,19 +170,10 @@ export function Chat({
     rememberTurn(chatId, null)
     return sendOnce(async () => {
       await stop()
-      pending.current = {
-        id: user.id,
-        text: user.parts
-          .filter((part) => part.type === "text")
-          .map((part) => part.text)
-          .join("\n"),
-        botId: user.metadata?.botId,
-        files: user.metadata?.files,
-      }
-      await sendMessage(
-        { ...user, messageId: user.id },
-        { metadata: user.metadata }
-      )
+      await abandonChatRun({ chatId }).catch(() => {})
+      const { pending: prompt, message, options } = resendPrompt(user)
+      pending.current = prompt
+      await sendMessage(message, options)
     }, stop)
   }
 
