@@ -62,10 +62,12 @@ export function Chat({
   bots,
   teammate,
   draft,
+  locked,
 }: {
   chatId: string
   teammate?: Teammate
   draft?: string
+  locked?: string
   // The group's bots to pick from; empty for a direct chat
   bots: BotListItem[]
 }) {
@@ -317,8 +319,14 @@ export function Chat({
         <ConversationScrollButton />
       </Conversation>
       <div className="mx-auto w-full max-w-3xl p-4 pt-0">
+        {locked && (
+          <p role="status" className="mb-2 text-sm text-muted-foreground">
+            {locked}
+          </p>
+        )}
         <PromptInput onSubmit={handleSubmit}>
           <PromptInputTextarea
+            disabled={Boolean(locked)}
             value={input}
             onChange={(e) => setInput(e.currentTarget.value)}
           />
@@ -352,7 +360,11 @@ export function Chat({
               status={status === "error" ? "ready" : status}
               onStop={stopReply}
               disabled={
-                isLoading || !!loadError || checking || (!input.trim() && !busy)
+                Boolean(locked) ||
+                isLoading ||
+                !!loadError ||
+                checking ||
+                (!input.trim() && !busy)
               }
               className="ms-auto"
             />

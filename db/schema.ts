@@ -53,7 +53,12 @@ export const insertGroupChatSchema = createInsertSchema(chats, {
   name: z.string().trim().min(1, "Name is required.").max(50),
 })
   .pick({ name: true })
-  .extend({ botIds: z.array(z.string()).min(2, "Pick at least two bots.") });
+  .extend({
+    botIds: z
+      .array(z.string())
+      .min(2, "Pick at least two teammates.")
+      .refine((ids) => new Set(ids).size === ids.length, "Each teammate can only be added once."),
+  });
 
 export const chatMembers = pgTable(
   "chat_members",

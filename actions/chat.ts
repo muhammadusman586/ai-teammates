@@ -3,12 +3,14 @@
 import { auth } from "@clerk/nextjs/server"
 import { auth as triggerAuth } from "@trigger.dev/sdk"
 import { chat, defaultStorage } from "@trigger.dev/sdk/ai"
-import { and, eq, inArray } from "drizzle-orm"
-import { refresh } from "next/cache"
+import { and, eq } from "drizzle-orm"
+import { refresh, revalidatePath } from "next/cache"
+import { redirect } from "next/navigation"
 import type { z } from "zod"
 
 import { db } from "@/db"
-import { bots, chatMembers, chats, insertGroupChatSchema } from "@/db/schema"
+import { createGroup, deleteGroup, updateGroup } from "@/db/groups"
+import { chats, insertGroupChatSchema } from "@/db/schema"
 import type { chatAgent } from "@/trigger/chat"
 
 // chatId comes from the browser: signed in is not the same as owning this chat
@@ -58,26 +60,26 @@ export async function createGroupChat(
   input: z.input<typeof insertGroupChatSchema>
 ) {
   const { userId } = await auth.protect()
-  const { name, botIds } = insertGroupChatSchema.parse(input)
-
-  // Bot ids come from the browser: only the user's own bots may join
-  const owned = await db
-    .select({ id: bots.id })
-    .from(bots)
-    .where(and(eq(bots.userId, userId), inArray(bots.id, botIds)))
-  if (owned.length !== new Set(botIds).size) throw new Error("Bot not found")
-
-  const chatId = await db.transaction(async (tx) => {
-    const [chat] = await tx
-      .insert(chats)
-      .values({ userId, kind: "group", name })
-      .returning({ id: chats.id })
-    await tx
-      .insert(chatMembers)
-      .values(owned.map((bot) => ({ chatId: chat.id, botId: bot.id })))
-    return chat.id
-  })
+  const chatId = await createGroup(userId, insertGroupChatSchema.parse(input))
 
   refresh()
   return { chatId }
+}
+
+export async function updateGroupChat(
+  chatId: string,
+  input: z.input<typeof insertGroupChatSchema>
+) {
+  const { userId } = await auth.protect()
+  await updateGroup(userId, chatId, insertGroupChatSchema.parse(input))
+
+  refresh()
+}
+
+export async function deleteGroupChat(chatId: string) {
+  const { userId } = await auth.protect()
+  await deleteGroup(userId, chatId)
+
+  revalidatePath("/", "layout")
+  redirect("/")
 }

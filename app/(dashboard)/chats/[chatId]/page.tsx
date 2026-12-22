@@ -16,6 +16,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { getDesktopUrl } from "@/lib/daytona"
 import { readDraft } from "@/lib/starters"
+import { getBots } from "@/queries/bot"
 import { getChat } from "@/queries/chats"
 
 export default async function Page(props: PageProps<"/chats/[chatId]">) {
@@ -25,6 +26,7 @@ export default async function Page(props: PageProps<"/chats/[chatId]">) {
   const query = await props.searchParams
   const desktopOpen = chat.kind === "direct" && query.desktop === "1"
   const bot = chat.members[0]?.bot
+  const allBots = chat.kind === "group" ? await getBots() : []
 
   return (
     // style, not h-svh: the group sets an inline height of 100%, which beats the class and lets the page grow
@@ -33,7 +35,7 @@ export default async function Page(props: PageProps<"/chats/[chatId]">) {
       className={desktopOpen ? "max-md:[&>#chat]:hidden!" : undefined}
     >
       <ResizablePanel id="chat" minSize="30%" className="flex flex-col">
-        <ChatHeader chat={chat} desktopOpen={desktopOpen} />
+        <ChatHeader chat={chat} desktopOpen={desktopOpen} bots={allBots} />
         <Chat
           key={chatId}
           chatId={chatId}
@@ -46,12 +48,18 @@ export default async function Page(props: PageProps<"/chats/[chatId]">) {
           // Only groups pick who answers; a direct chat always gets its one bot
           bots={
             chat.kind === "group"
-              ? chat.members.map(({ bot: { id, name, avatar } }) => ({
+              ? chat.members.map(({ bot: { id, name, avatar, job } }) => ({
                   id,
                   name,
                   avatar,
+                  job,
                 }))
               : []
+          }
+          locked={
+            chat.kind === "group" && !chat.members.length
+              ? "Everyone in this group was deleted. Add teammates from the group name above, or delete the group."
+              : undefined
           }
         />
       </ResizablePanel>

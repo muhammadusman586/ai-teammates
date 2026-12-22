@@ -136,27 +136,23 @@ export function AppSidebar({
             <CommandList>
               <CommandEmpty>No chats found.</CommandEmpty>
               <CommandGroup heading="Chats">
-                {chats.map((chat) => {
-                  if (!chat.members.length) return null
-
-                  return (
-                    <CommandItem
-                      key={chat.id}
-                      value={chat.id}
-                      keywords={[chatName(chat)]}
-                      onSelect={() => {
-                        setSearchOpen(false)
-                        router.push(`/chats/${chat.id}`)
-                      }}
-                    >
-                      <GroupChatAvatar
-                        seeds={chatSeeds(chat)}
-                        className="size-6"
-                      />
-                      <span className="truncate">{chatName(chat)}</span>
-                    </CommandItem>
-                  )
-                })}
+                {chats.map((chat) => (
+                  <CommandItem
+                    key={chat.id}
+                    value={chat.id}
+                    keywords={[chatName(chat)]}
+                    onSelect={() => {
+                      setSearchOpen(false)
+                      router.push(`/chats/${chat.id}`)
+                    }}
+                  >
+                    <GroupChatAvatar
+                      seeds={chatSeeds(chat)}
+                      className="size-6"
+                    />
+                    <span className="truncate">{chatName(chat)}</span>
+                  </CommandItem>
+                ))}
               </CommandGroup>
             </CommandList>
           </Command>
@@ -166,8 +162,6 @@ export function AppSidebar({
         <SidebarGroup>
           <SidebarMenu>
             {chats.map((chat) => {
-              if (!chat.members.length) return null
-
               return (
                 <SidebarMenuItem key={chat.id}>
                   <SidebarMenuButton
@@ -196,7 +190,8 @@ export function AppSidebar({
                         </span>
                       </div>
                       <span className="truncate text-xs text-muted-foreground">
-                        {chat.lastMessagePreview}
+                        {chat.lastMessagePreview ||
+                          (chat.members.length ? "" : "No teammates left")}
                       </span>
                     </div>
                   </SidebarMenuButton>
