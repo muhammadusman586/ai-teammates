@@ -190,7 +190,13 @@ function ChatView({
                         )
                       )
                     if (isToolUIPart(part))
-                      return <ToolCall key={i} part={part} />
+                      return (
+                        <ToolCall
+                          key={i}
+                          part={part}
+                          active={busy && message === last}
+                        />
+                      )
                     return null
                   })}
                 </MessageContent>
@@ -284,7 +290,13 @@ function BotOption({ bot }: { bot?: BotListItem }) {
   )
 }
 
-function ToolCall({ part }: { part: ToolPart }) {
+function ToolCall({ part, active }: { part: ToolPart; active: boolean }) {
+  if (
+    !active &&
+    (part.state === "input-streaming" || part.state === "input-available")
+  ) {
+    return <p className="text-xs text-muted-foreground">Stopped</p>
+  }
   // Screenshots are base64 blobs: viewScreen is for the model only, and showScreen renders as an image
   const isScreenshot =
     part.type === "tool-viewScreen" || part.type === "tool-showScreen"
