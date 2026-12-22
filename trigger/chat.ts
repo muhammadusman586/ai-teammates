@@ -17,6 +17,7 @@ import { reserveMessage } from "@/db/usage"
 import { attachments, fileContext, type ChatFile } from "@/lib/chat-files"
 import { limits } from "@/lib/usage-limits"
 
+import { beat } from "./beat"
 import { computer, computerTools } from "./computer"
 import { fileTools } from "./files"
 import { memoryTools } from "./memory"
@@ -58,6 +59,7 @@ export const chatAgent = chat.agent({
   tools,
   // chat.local must be initialized in onBoot; onTurnStart points it at the turn's bot
   onBoot: ({ chatId }) => {
+    beat.start()
     computer.init({ sandboxId: null })
     team.init({
       chatId,
@@ -73,6 +75,7 @@ export const chatAgent = chat.agent({
   },
   // Per turn, not per run: in a group chat each message can go to a different bot
   onTurnStart: async ({ chatId, clientData, uiMessages }) => {
+    beat.start()
     if (chatId !== team.chatId) throw new Error("Invalid chat")
     const found = await db.query.chats.findFirst({
       where: eq(chats.id, chatId),
@@ -155,6 +158,12 @@ export const chatAgent = chat.agent({
     ) {
       await savePreview(chatId, responseMessage)
     }
+  },
+  onTurnComplete: () => {
+    beat.stop()
+  },
+  onChatSuspend: () => {
+    beat.stop()
   },
   // streamText from the run argument, not from "ai", so the managed options apply
   run: async ({ messages, tools, signal, streamText }) => {
