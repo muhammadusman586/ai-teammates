@@ -10,7 +10,7 @@ export const computer = chat.local<{ sandboxId: string | null }>({
 })
 
 // Looked up on every call: the sandbox auto-stops when idle, so a handle cached at boot goes stale
-async function getSandbox() {
+export async function getSandbox() {
   if (!computer.sandboxId) throw new Error("This bot has no computer.")
   const sandbox = await daytona.get(computer.sandboxId)
   if (sandbox.state === "starting") await sandbox.waitUntilStarted()

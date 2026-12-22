@@ -1,11 +1,17 @@
 import type { TriggerChatTransport } from "@trigger.dev/sdk/chat"
 import type { UIMessage } from "ai"
+import type { ChatFile } from "@/lib/chat-files"
 
 function key(chatId: string) {
   return `chat:pending:${chatId}`
 }
 
-export type PendingPrompt = { id: string; text: string; botId?: string }
+export type PendingPrompt = {
+  id: string
+  text: string
+  botId?: string
+  files?: ChatFile[]
+}
 
 function promptKey(chatId: string) {
   return `${key(chatId)}:prompt`
@@ -35,7 +41,10 @@ function restorePrompt(chatId: string, messages: UIMessage[]) {
     const user: UIMessage = {
       id: prompt.id,
       role: "user",
-      metadata: { botId: prompt.botId },
+      metadata: {
+        botId: prompt.botId,
+        ...(prompt.files && { files: prompt.files }),
+      },
       parts: [{ type: "text", text: prompt.text }],
     }
     return [...messages, user]

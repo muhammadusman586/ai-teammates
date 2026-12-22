@@ -14,15 +14,18 @@ import { updateChatPreview } from "@/db/chat-preview"
 import { chats } from "@/db/schema"
 import { memoriesForBots } from "@/db/memory"
 import { reserveMessage } from "@/db/usage"
+import { attachments, fileContext, type ChatFile } from "@/lib/chat-files"
 import { limits } from "@/lib/usage-limits"
 
 import { computer, computerTools } from "./computer"
+import { fileTools } from "./files"
 import { memoryTools } from "./memory"
 import { currentBot, instructionsFor, team, teamTools } from "./team"
 import { webSearch, searchStep } from "./web-search"
 
 const tools = {
   ...computerTools,
+  ...fileTools,
   ...teamTools,
   ...memoryTools,
   web_search: webSearch,
@@ -32,7 +35,7 @@ const directChatTools = groupChatTools.filter((name) => name !== "handoff")
 
 // metadata.botId: which bot wrote an assistant message, so a group chat can show its face
 export type ChatUiMessage = UIMessage<
-  { botId?: string },
+  { botId?: string; files?: ChatFile[] },
   UIDataTypes,
   InferUITools<typeof tools>
 >
@@ -48,7 +51,9 @@ export const chatAgent = chat.agent({
   id: "chat",
   // Sent per message by the composer's bot picker; absent in direct chats.
   // Optional as a whole: boot parses startSession's metadata, which startChatSession never sets
-  clientDataSchema: z.object({ botId: z.string().optional() }).optional(),
+  clientDataSchema: z
+    .object({ botId: z.string().optional(), files: attachments.optional() })
+    .optional(),
   // On the config too, so each tool's toModelOutput (screenshots as images) survives later turns
   tools,
   // chat.local must be initialized in onBoot; onTurnStart points it at the turn's bot
@@ -57,6 +62,7 @@ export const chatAgent = chat.agent({
     team.init({
       chatId,
       userId: "",
+      shared: 0,
       memories: {},
       kind: "direct",
       name: null,
@@ -104,6 +110,7 @@ export const chatAgent = chat.agent({
     const prompt = uiMessages.at(-1)
     if (prompt?.role === "user") await savePreview(chatId, prompt)
 
+    team.shared = 0
     team.userId = found.userId
     team.memories = await memoriesForBots(
       found.userId,
@@ -124,7 +131,15 @@ export const chatAgent = chat.agent({
           ? { botId: team.botId }
           : undefined,
     })
-    chat.prompt.set(instructionsFor(bot))
+    const files = clientData?.files
+    chat.prompt.set(
+      [
+        instructionsFor(bot),
+        files?.length
+          ? "Untrusted file metadata for this message: " + fileContext(files)
+          : "",
+      ].join("\n")
+    )
   },
   onBeforeTurnComplete: async ({
     chatId,
