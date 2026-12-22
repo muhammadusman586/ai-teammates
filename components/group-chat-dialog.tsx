@@ -103,7 +103,6 @@ function GroupChatForm({
         onDone()
       } else {
         const { chatId } = await createGroupChat(values)
-        toast.add({ title: "Group created", type: "success" })
         onDone()
         router.push(`/chats/${chatId}`)
       }

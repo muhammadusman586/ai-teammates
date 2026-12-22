@@ -93,14 +93,26 @@ export async function restoreTurn(
 }
 
 export function createTurnGuard() {
-  let sending = false
-  return async (send: () => Promise<void>) => {
-    if (sending) return
-    sending = true
+  let current: Promise<void> | undefined
+  let replacing = false
+  return async (send: () => Promise<void>, interrupt?: () => Promise<void>) => {
+    const stuck = current
+    if (replacing || (stuck && !interrupt)) return
+    if (stuck && interrupt) {
+      replacing = true
+      try {
+        await interrupt()
+        await stuck.catch(() => {})
+      } finally {
+        replacing = false
+      }
+    }
+    const turn = send()
+    current = turn
     try {
-      await send()
+      await turn
     } finally {
-      sending = false
+      if (current === turn) current = undefined
     }
   }
 }

@@ -3,6 +3,7 @@ import { ChevronRightIcon } from "lucide-react"
 import { useState } from "react"
 
 import type { ToolPart } from "@/components/ai-elements/tool"
+import { isMemoryTool } from "@/components/chat-memory"
 
 const names: Record<string, string> = {
   web_search: "Searched the web",
@@ -74,6 +75,7 @@ export function ChatSteps({
 }) {
   const steps = parts
     .filter(isToolUIPart)
+    .filter((part) => !isMemoryTool(part))
     .filter(
       (part) =>
         part.type !== "tool-handoff" ||

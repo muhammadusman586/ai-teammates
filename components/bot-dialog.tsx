@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation"
 import { Controller, useForm } from "react-hook-form"
 
 import { createBot, deleteBot, updateBot } from "@/actions/bot"
+import { BotMemory } from "@/components/bot-memory"
 import { ChatAvatar } from "@/components/chat-avatar"
 import {
   AlertDialog,
@@ -116,12 +117,9 @@ function BotForm({
           form.setError("root", { message: result.error })
           return
         }
-        if (result.chatId) router.push(`/chats/${result.chatId}`)
+        router.push(`/chats/${result.chatId}`)
       }
-      toast.add({
-        title: bot ? "Teammate updated" : "Teammate created",
-        type: "success",
-      })
+      if (bot) toast.add({ title: "Teammate updated", type: "success" })
       onDone()
     } catch {
       toast.add({
@@ -268,6 +266,7 @@ function BotForm({
           />
           <FieldError>{form.formState.errors.root?.message}</FieldError>
         </FieldGroup>
+        {bot && <BotMemory botId={bot.id} name={bot.name} />}
       </div>
       <DialogFooter className="mx-0 mb-0">
         {bot && <DeleteBotButton bot={bot} onDeleted={onDone} />}
@@ -321,9 +320,9 @@ function DeleteBotButton({
         <AlertDialogHeader>
           <AlertDialogTitle>Delete {bot.name}?</AlertDialogTitle>
           <AlertDialogDescription>
-            This deletes {bot.name}, their chat, and their computer with
-            everything saved on it. They also leave any group chats they are in.
-            You can&apos;t undo this.
+            This deletes {bot.name}, their chat, what they remember, and their
+            computer with everything saved on it. They also leave any group
+            chats they are in. You can&apos;t undo this.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

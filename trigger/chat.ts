@@ -12,14 +12,21 @@ import { z } from "zod"
 import { db } from "@/db"
 import { updateChatPreview } from "@/db/chat-preview"
 import { chats } from "@/db/schema"
+import { memoriesForBots } from "@/db/memory"
 import { reserveMessage } from "@/db/usage"
 import { limits } from "@/lib/usage-limits"
 
 import { computer, computerTools } from "./computer"
+import { memoryTools } from "./memory"
 import { currentBot, instructionsFor, team, teamTools } from "./team"
 import { webSearch, searchStep } from "./web-search"
 
-const tools = { ...computerTools, ...teamTools, web_search: webSearch }
+const tools = {
+  ...computerTools,
+  ...teamTools,
+  ...memoryTools,
+  web_search: webSearch,
+}
 const groupChatTools = Object.keys(tools) as (keyof typeof tools)[]
 const directChatTools = groupChatTools.filter((name) => name !== "handoff")
 
@@ -49,6 +56,8 @@ export const chatAgent = chat.agent({
     computer.init({ sandboxId: null })
     team.init({
       chatId,
+      userId: "",
+      memories: {},
       kind: "direct",
       name: null,
       members: [],
@@ -95,6 +104,11 @@ export const chatAgent = chat.agent({
     const prompt = uiMessages.at(-1)
     if (prompt?.role === "user") await savePreview(chatId, prompt)
 
+    team.userId = found.userId
+    team.memories = await memoriesForBots(
+      found.userId,
+      found.members.map((m) => m.botId)
+    )
     team.kind = found.kind
     team.name = found.name
     team.members = found.members.map((m) => m.bot)

@@ -54,6 +54,7 @@ import {
   PromptInputTextarea,
   PromptInputTools,
 } from "@/components/ai-elements/prompt-input"
+import { isMemoryTool, MemoryNote } from "@/components/chat-memory"
 import { ChatSources, citedText } from "@/components/chat-sources"
 import { ChatSteps } from "@/components/chat-steps"
 import type { BotListItem } from "@/queries/bot"
@@ -164,7 +165,7 @@ export function Chat({
         { ...user, messageId: user.id },
         { metadata: user.metadata }
       )
-    })
+    }, stop)
   }
 
   async function handleSubmit(message: PromptInputMessage) {
@@ -287,6 +288,8 @@ export function Chat({
                           alt="Screenshot of the bot's screen"
                         />
                       )
+                    if (isMemoryTool(part))
+                      return <MemoryNote key={i} part={part} />
                     if (part.type === "tool-handoff")
                       return (
                         part.state === "output-available" && (
@@ -327,7 +330,12 @@ export function Chat({
             <div role="alert" className="flex items-center gap-3 text-sm">
               {replyError(error)}
               {prompt && (
-                <Button size="sm" variant="outline" onClick={retry}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="max-md:h-11 max-md:px-4"
+                  onClick={retry}
+                >
                   Retry
                 </Button>
               )}

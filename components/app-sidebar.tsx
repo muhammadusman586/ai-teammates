@@ -37,8 +37,10 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  useSidebar,
   sidebarMenuButtonVariants,
 } from "@/components/ui/sidebar"
+import { previewText } from "@/lib/preview-text"
 import { cn } from "@/lib/utils"
 import type { BotListItem, ChatListItem } from "@/queries/bot"
 
@@ -60,6 +62,9 @@ export function AppSidebar({
   const [searchOpen, setSearchOpen] = useState(false)
   const router = useRouter()
   const pathname = usePathname()
+  const { setOpenMobile } = useSidebar()
+
+  useEffect(() => setOpenMobile(false), [pathname, setOpenMobile])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -170,7 +175,12 @@ export function AppSidebar({
                     isActive={pathname === `/chats/${chat.id}`}
                     // Pad the avatar down so it matches the icon buttons when collapsed.
                     className="group-data-[collapsible=icon]:p-1.5!"
-                    render={<Link href={`/chats/${chat.id}`} />}
+                    render={
+                      <Link
+                        href={`/chats/${chat.id}`}
+                        onClick={() => setOpenMobile(false)}
+                      />
+                    }
                   >
                     <GroupChatAvatar
                       seeds={chatSeeds(chat)}
@@ -190,7 +200,7 @@ export function AppSidebar({
                         </span>
                       </div>
                       <span className="truncate text-xs text-muted-foreground">
-                        {chat.lastMessagePreview ||
+                        {previewText(chat.lastMessagePreview ?? "") ||
                           (chat.members.length ? "" : "No teammates left")}
                       </span>
                     </div>
