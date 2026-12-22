@@ -8,7 +8,7 @@ import { refresh, revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import type { z } from "zod"
 
-import { runWait } from "@/components/chat-wait"
+import { runProbe } from "@/components/chat-wait"
 import { db } from "@/db"
 import { createGroup, deleteGroup, updateGroup } from "@/db/groups"
 import { chats, insertGroupChatSchema } from "@/db/schema"
@@ -43,7 +43,14 @@ export async function mintChatAccessToken(chatId: string) {
 export async function chatRunState({ chatId }: { chatId: string }) {
   await assertChatOwner(chatId)
   const page = await runs.list({ tag: `chat:${chatId}`, limit: 1 })
-  return runWait(page.data[0]?.status)
+  return runProbe(page.data[0])
+}
+
+export async function abandonChatRun({ chatId }: { chatId: string }) {
+  await assertChatOwner(chatId)
+  const page = await runs.list({ tag: `chat:${chatId}`, limit: 1 })
+  const run = page.data[0]
+  if (run && !run.isCompleted) await runs.cancel(run.id)
 }
 
 function chatToken(chatId: string) {

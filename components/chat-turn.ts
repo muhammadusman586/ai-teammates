@@ -13,6 +13,25 @@ export type PendingPrompt = {
   files?: ChatFile[]
 }
 
+export function resendPrompt<
+  T extends UIMessage<{ botId?: string; files?: ChatFile[] } | undefined>,
+>(user: T) {
+  const pending: PendingPrompt = {
+    id: user.id,
+    text: user.parts
+      .filter((part) => part.type === "text")
+      .map((part) => part.text)
+      .join("\n"),
+    botId: user.metadata?.botId,
+    files: user.metadata?.files,
+  }
+  return {
+    pending,
+    message: { ...user, messageId: user.id },
+    options: { metadata: user.metadata },
+  }
+}
+
 function promptKey(chatId: string) {
   return `${key(chatId)}:prompt`
 }

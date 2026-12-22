@@ -1,11 +1,11 @@
 import assert from "node:assert/strict"
-import { test } from "node:test"
+import { mock, test } from "node:test"
 import { TriggerChatTransport } from "@trigger.dev/sdk/chat"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 
 import { ChatSteps } from "@/components/chat-steps"
-import { DownloadCard, FileCard } from "@/components/chat-files"
+import { DownloadCard, FileCard, upload } from "@/components/chat-files"
 import { fileSize } from "@/lib/chat-files"
 import { rememberTurn, restoreTurn } from "@/components/chat-turn"
 
@@ -123,4 +123,65 @@ test("a retried message after a reload keeps its files", async () => {
   )
   assert.deepEqual(restored.at(-1)?.metadata, { botId: "b", files })
   rememberTurn("a", null)
+})
+
+test("in a group the upload names the picked teammate and carries the guard header", async () => {
+  const calls: { url: string; init: RequestInit }[] = []
+  const real = globalThis.fetch
+  globalThis.fetch = mock.fn(async (url: string, init: RequestInit) => {
+    calls.push({ url, init })
+    return Response.json({ files: [{ id, name: "a.txt", size: 3 }] })
+  }) as unknown as typeof fetch
+  try {
+    const result = await upload("chat 1", "bot-picked", [
+      new File(["abc"], "a.txt"),
+    ])
+    assert.deepEqual(result, [{ id, name: "a.txt", size: 3 }])
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].url, "/api/chats/chat%201/files?bot=bot-picked")
+    assert.equal(calls[0].init.method, "POST")
+    assert.deepEqual(calls[0].init.headers, { "x-chat-upload": "1" })
+    const form = calls[0].init.body as FormData
+    assert.equal(form.getAll("files").length, 1)
+  } finally {
+    globalThis.fetch = real
+  }
+})
+
+test("in a direct chat the upload names no teammate", async () => {
+  const urls: string[] = []
+  const real = globalThis.fetch
+  globalThis.fetch = (async (url: string) => {
+    urls.push(url)
+    return Response.json({ files: [] })
+  }) as unknown as typeof fetch
+  try {
+    await upload("c1", undefined, [new File(["x"], "x.txt")])
+    assert.equal(urls[0], "/api/chats/c1/files?")
+  } finally {
+    globalThis.fetch = real
+  }
+})
+
+test("a refused upload shows the server's plain message, or the size rule for 413", async () => {
+  const real = globalThis.fetch
+  try {
+    globalThis.fetch = (async () =>
+      Response.json(
+        { error: "This teammate is no longer available." },
+        { status: 404 }
+      )) as unknown as typeof fetch
+    await assert.rejects(
+      upload("c1", "gone", [new File(["x"], "x.txt")]),
+      /no longer available/
+    )
+    globalThis.fetch = (async () =>
+      new Response("too big", { status: 413 })) as unknown as typeof fetch
+    await assert.rejects(
+      upload("c1", "b", [new File(["x"], "x.txt")]),
+      /Use up to 4 MB in total/
+    )
+  } finally {
+    globalThis.fetch = real
+  }
 })

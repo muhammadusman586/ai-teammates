@@ -20,9 +20,11 @@ export function OfflineNotice({
         <span className="mt-1.5 size-2 shrink-0 rounded-full bg-muted-foreground/50" />
         {wait === "offline"
           ? "Your teammates are offline right now. Your message is saved and they’ll answer when they’re back."
-          : "Your teammates were offline for too long to pick this up."}
+          : wait === "stalled"
+            ? "Your teammates haven’t responded for a while. They may be offline."
+            : "Your teammates were offline for too long to pick this up."}
       </p>
-      {wait === "expired" && (
+      {wait !== "offline" && (
         <Button
           size="sm"
           variant="outline"
