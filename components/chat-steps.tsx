@@ -6,6 +6,7 @@ import type { ToolPart } from "@/components/ai-elements/tool"
 import { isMemoryTool } from "@/components/chat-memory"
 
 const names: Record<string, string> = {
+  shareFile: "Share a file",
   web_search: "Searched the web",
   bash: "Run a command",
   readFile: "Read a file",
@@ -75,7 +76,11 @@ export function ChatSteps({
 }) {
   const steps = parts
     .filter(isToolUIPart)
-    .filter((part) => !isMemoryTool(part))
+    .filter(
+      (part) =>
+        !isMemoryTool(part) &&
+        !(part.type === "tool-shareFile" && part.state === "output-available")
+    )
     .filter(
       (part) =>
         part.type !== "tool-handoff" ||

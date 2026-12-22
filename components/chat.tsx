@@ -27,6 +27,13 @@ import {
   rememberTurn,
   restoreTurn,
 } from "@/components/chat-turn"
+import {
+  AttachButton,
+  FileCard,
+  DownloadCard,
+  upload,
+} from "@/components/chat-files"
+import { attachments, fileError, waking } from "@/lib/chat-files"
 import { useRunWait } from "@/components/chat-offline"
 import { OfflineNotice } from "@/components/offline-notice"
 import { isChatMember } from "@/queries/chat-member"
@@ -109,6 +116,7 @@ export function Chat({
   const router = useRouter()
   const [selected, setBotId] = useState(bots[0]?.id)
   const botId = bots.find((bot) => bot.id === selected)?.id ?? bots[0]?.id
+  const [files, setFiles] = useState<File[]>([])
   const [sendError, setSendError] = useState("")
   const [checking, setChecking] = useState(false)
   const [sendOnce] = useState(createTurnGuard)
@@ -167,6 +175,7 @@ export function Chat({
           .map((part) => part.text)
           .join("\n"),
         botId: user.metadata?.botId,
+        files: user.metadata?.files,
       }
       await sendMessage(
         { ...user, messageId: user.id },
@@ -175,16 +184,36 @@ export function Chat({
     }, stop)
   }
 
+  function addFiles(incoming: File[]) {
+    if (locked || checking) return
+    const next = [...files, ...incoming]
+    const error = fileError(next)
+    setSendError(error ?? "")
+    if (!error) setFiles(next)
+  }
+
   async function handleSubmit(message: PromptInputMessage) {
-    if (isLoading || loadError || busy || !message.text.trim()) return
+    if (
+      isLoading ||
+      loadError ||
+      busy ||
+      locked ||
+      checking ||
+      (!files.length && !message.text.trim())
+    )
+      return
     return sendOnce(async () => {
       setSendError("")
       try {
+        if (selected && selected !== botId && files.length) {
+          setSendError(unavailable)
+          return
+        }
         if (selected && !botId) {
           setSendError("There are no teammates left in this chat.")
           return
         }
-        if (botId) {
+        if (botId && !files.length) {
           setChecking(true)
           if (!(await isChatMember(chatId, botId))) {
             setSendError(unavailable)
@@ -192,6 +221,24 @@ export function Chat({
             return
           }
         }
+        let uploaded
+        if (files.length) {
+          setChecking(true)
+          try {
+            uploaded = await upload(chatId, botId, files)
+          } catch (error) {
+            setSendError(
+              error instanceof Error && error.name === "Error"
+                ? error.message
+                : waking
+            )
+            router.refresh()
+            return
+          }
+          setFiles([])
+        }
+        const metadata = { botId, files: uploaded }
+        const text = message.text.trim() ? message.text : "I’ve attached files."
         setChecking(false)
         setInput((current) => (current === message.text ? "" : current))
         const url = new URL(window.location.href)
@@ -200,15 +247,15 @@ export function Chat({
           window.history.replaceState(null, "", url)
         }
         const id = crypto.randomUUID()
-        pending.current = { id, text: message.text, botId }
+        pending.current = { id, text, ...metadata }
         await sendMessage(
           {
             id,
             role: "user",
-            parts: [{ type: "text", text: message.text }],
-            metadata: { botId },
+            parts: [{ type: "text", text }],
+            metadata,
           },
-          { metadata: { botId } }
+          { metadata }
         )
       } catch {
         setSendError("Couldn’t send your message. Please try again.")
@@ -253,6 +300,7 @@ export function Chat({
           {messages.map((message) => {
             // Only group chats pass bots, so direct chats keep the plain layout
             const bot = bots.find((b) => b.id === message.metadata?.botId)
+            const sent = attachments.safeParse(message.metadata?.files)
             const isReply = bot && message.role === "assistant"
 
             return (
@@ -270,6 +318,11 @@ export function Chat({
                       {bot.name}
                     </Badge>
                   )}
+                  {message.role === "user" &&
+                    sent.success &&
+                    sent.data.map((file) => (
+                      <FileCard file={file} key={file.id} />
+                    ))}
                   {message.role === "assistant" && (
                     <ChatSteps
                       parts={message.parts}
@@ -293,6 +346,17 @@ export function Chat({
                           {...part.output}
                           uint8Array={new Uint8Array()}
                           alt="Screenshot of the bot's screen"
+                        />
+                      )
+                    if (
+                      part.type === "tool-shareFile" &&
+                      part.state === "output-available"
+                    )
+                      return (
+                        <DownloadCard
+                          key={part.toolCallId}
+                          chatId={chatId}
+                          output={part.output}
                         />
                       )
                     if (isMemoryTool(part))
@@ -357,22 +421,54 @@ export function Chat({
             {locked}
           </p>
         )}
-        <PromptInput onSubmit={handleSubmit}>
+        {files.length > 0 && (
+          <div className="mb-2 space-y-1">
+            <div className="grid max-h-44 gap-1 overflow-auto sm:grid-cols-2">
+              {files.map((file, index) => (
+                <FileCard
+                  key={index}
+                  file={file}
+                  onRemove={
+                    checking
+                      ? undefined
+                      : () => {
+                          setFiles(files.filter((_, i) => i !== index))
+                          setSendError("")
+                        }
+                  }
+                />
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground" role="status">
+              {checking
+                ? "Connecting to the computer and uploading…"
+                : bots.length
+                  ? "Only the selected teammate gets these files. They won’t follow a handoff."
+                  : "Up to 5 files · 4 MB total"}
+            </p>
+          </div>
+        )}
+        <PromptInput onSubmit={handleSubmit} onFiles={addFiles} multiple>
           <PromptInputTextarea
             disabled={Boolean(locked)}
             value={input}
             onChange={(e) => setInput(e.currentTarget.value)}
           />
           <PromptInputFooter>
+            <AttachButton disabled={Boolean(locked) || checking} />
             {bots.length > 0 && (
               <PromptInputTools>
                 <PromptInputSelect
+                  disabled={checking}
                   value={botId}
                   onValueChange={(value) =>
                     typeof value === "string" && setBotId(value)
                   }
                 >
-                  <PromptInputSelectTrigger aria-label="Bot to talk to">
+                  <PromptInputSelectTrigger
+                    className="max-w-[45vw] max-md:h-11"
+                    aria-label="Bot to talk to"
+                  >
                     <PromptInputSelectValue className="items-center gap-1.5">
                       {(id: string) => (
                         <BotOption bot={bots.find((b) => b.id === id)} />
@@ -397,9 +493,9 @@ export function Chat({
                 isLoading ||
                 !!loadError ||
                 checking ||
-                (!input.trim() && !busy)
+                (!input.trim() && !files.length && !busy)
               }
-              className="ms-auto"
+              className="ms-auto max-md:size-11"
             />
           </PromptInputFooter>
         </PromptInput>
