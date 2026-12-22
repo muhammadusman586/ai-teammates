@@ -9,9 +9,7 @@ import { ChatAvatar } from "@/components/chat-avatar"
 import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
-import { FIRST_TEAMMATES, once } from "@/lib/starters"
-
-type Preset = (typeof FIRST_TEAMMATES)[number]
+import { once, type Teammate, TEAMMATES } from "@/lib/starters"
 
 export function FirstTeammate() {
   const router = useRouter()
@@ -19,7 +17,7 @@ export function FirstTeammate() {
   const [error, setError] = useState<string>()
 
   const create = useRef(
-    once(async (preset: Preset) => {
+    once(async (preset: Teammate) => {
       setPending(preset.name)
       setError(undefined)
       try {
@@ -45,7 +43,7 @@ export function FirstTeammate() {
           Pick your first teammate
         </h1>
         <div className="grid gap-3 md:grid-cols-3">
-          {FIRST_TEAMMATES.map((preset, i) => (
+          {TEAMMATES.map((preset, i) => (
             <button
               key={preset.name}
               type="button"

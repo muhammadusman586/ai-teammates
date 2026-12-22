@@ -17,9 +17,11 @@ import { limits } from "@/lib/usage-limits"
 
 import { computer, computerTools } from "./computer"
 import { currentBot, instructionsFor, team, teamTools } from "./team"
+import { webSearch, searchStep } from "./web-search"
 
-const tools = { ...computerTools, ...teamTools }
-const directChatTools = Object.keys(computerTools) as (keyof typeof tools)[]
+const tools = { ...computerTools, ...teamTools, web_search: webSearch }
+const groupChatTools = Object.keys(tools) as (keyof typeof tools)[]
+const directChatTools = groupChatTools.filter((name) => name !== "handoff")
 
 // metadata.botId: which bot wrote an assistant message, so a group chat can show its face
 export type ChatUiMessage = UIMessage<
@@ -101,6 +103,7 @@ export const chatAgent = chat.agent({
     computer.sandboxId = bot.sandboxId
     // Read at the end of the stream too, so a handed-off reply is stamped with the teammate who wrote it
     chat.setUIMessageStreamOptions({
+      sendSources: true,
       onError: () => "Could not finish the reply",
       messageMetadata: ({ part }) =>
         part.type === "start" || part.type === "finish"
@@ -131,12 +134,16 @@ export const chatAgent = chat.agent({
       model: openai("gpt-6.1-sol"),
       messages,
       tools,
-      activeTools: team.kind === "group" ? undefined : directChatTools,
-      // After a handoff, the remaining steps run as the teammate, with their prompt
-      prepareStep: () =>
-        team.botId === firstBotId
-          ? undefined
-          : { system: instructionsFor(currentBot()) },
+      maxRetries: 0,
+      prepareStep: ({ steps }) => ({
+        ...searchStep(
+          team.kind === "group" ? groupChatTools : directChatTools,
+          steps
+        ),
+        ...(team.botId === firstBotId
+          ? {}
+          : { system: instructionsFor(currentBot()) }),
+      }),
       // The default is one step; computer use needs a look-act-look loop
       stopWhen: stepCountIs(limits.steps),
       abortSignal: signal,

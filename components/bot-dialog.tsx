@@ -46,7 +46,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { type bots, insertBotSchema } from "@/db/schema"
-import { JOB_PRESETS } from "@/lib/starters"
+import { isRedirect } from "@/lib/redirect"
+import { JOB_PRESETS, type Teammate } from "@/lib/starters"
 
 const JOB_TAGS = Object.keys(JOB_PRESETS)
 
@@ -57,12 +58,14 @@ type Bot = Pick<
 
 export function BotDialog({
   bot,
+  teammate,
   children,
   open: openProp,
   onOpenChange,
 }: {
   // Edits this bot when given, otherwise creates a new one
   bot?: Bot
+  teammate?: Teammate
   children?: React.ReactElement
   // Controlled from outside when there's no trigger, e.g. opened from a menu item
   open?: boolean
@@ -77,21 +80,30 @@ export function BotDialog({
       {children && <DialogTrigger render={children} />}
       <DialogContent className="flex max-h-[calc(100svh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-md">
         {/* Popup unmounts on close, so every open starts with a fresh form */}
-        <BotForm bot={bot} onDone={() => setOpen(false)} />
+        <BotForm bot={bot} teammate={teammate} onDone={() => setOpen(false)} />
       </DialogContent>
     </Dialog>
   )
 }
 
-function BotForm({ bot, onDone }: { bot?: Bot; onDone: () => void }) {
+function BotForm({
+  bot,
+  teammate,
+  onDone,
+}: {
+  bot?: Bot
+  teammate?: Teammate
+  onDone: () => void
+}) {
   const router = useRouter()
+  const initial = bot ?? teammate
   const form = useForm({
     resolver: zodResolver(insertBotSchema),
     defaultValues: {
-      name: bot?.name ?? "",
-      avatar: bot?.avatar ?? nanoid(),
-      job: bot?.job ?? "",
-      instructions: bot?.instructions ?? "",
+      name: initial?.name ?? "",
+      avatar: initial?.avatar ?? nanoid(),
+      job: initial?.job ?? "",
+      instructions: initial?.instructions ?? "",
     },
   })
 
@@ -127,36 +139,47 @@ function BotForm({ bot, onDone }: { bot?: Bot; onDone: () => void }) {
       <DialogHeader className="p-4 pe-12">
         <DialogTitle>{bot ? "Edit teammate" : "New teammate"}</DialogTitle>
         <DialogDescription>
-          Give them a face, a name, and a job to do.
+          {teammate
+            ? "Change anything you like first."
+            : "Give them a face, a name, and a job to do."}
         </DialogDescription>
       </DialogHeader>
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4">
-        <Controller
-          name="job"
-          control={form.control}
-          render={({ field }) => (
-            <ToggleGroup
-              aria-label="Job presets"
-              variant="outline"
-              className="flex-wrap"
-              value={JOB_TAGS.includes(field.value) ? [field.value] : []}
-              onValueChange={([tag]) => {
-                field.onChange(tag ?? "")
-                // Only replace instructions the user hasn't written themselves
-                const current = form.getValues("instructions")
-                if (!current || Object.values(JOB_PRESETS).includes(current)) {
-                  form.setValue("instructions", tag ? JOB_PRESETS[tag] : "")
-                }
-              }}
-            >
-              {JOB_TAGS.map((tag) => (
-                <ToggleGroupItem key={tag} value={tag} className="rounded-full">
-                  {tag}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          )}
-        />
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-1 pb-4">
+        {!teammate && (
+          <Controller
+            name="job"
+            control={form.control}
+            render={({ field }) => (
+              <ToggleGroup
+                aria-label="Job presets"
+                variant="outline"
+                className="flex-wrap"
+                value={JOB_TAGS.includes(field.value) ? [field.value] : []}
+                onValueChange={([tag]) => {
+                  field.onChange(tag ?? "")
+                  // Only replace instructions the user hasn't written themselves
+                  const current = form.getValues("instructions")
+                  if (
+                    !current ||
+                    Object.values(JOB_PRESETS).includes(current)
+                  ) {
+                    form.setValue("instructions", tag ? JOB_PRESETS[tag] : "")
+                  }
+                }}
+              >
+                {JOB_TAGS.map((tag) => (
+                  <ToggleGroupItem
+                    key={tag}
+                    value={tag}
+                    className="rounded-full"
+                  >
+                    {tag}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            )}
+          />
+        )}
         <FieldGroup>
           <Controller
             name="avatar"
@@ -267,22 +290,21 @@ function DeleteBotButton({
   bot: Bot
   onDeleted: () => void
 }) {
-  const router = useRouter()
   const [isDeleting, setIsDeleting] = useState(false)
 
   async function onDelete() {
     setIsDeleting(true)
     try {
       await deleteBot(bot.id)
-      toast.add({ title: "Teammate deleted", type: "success" })
-      onDeleted()
-      // Its chat is gone, so leave the page, then re-render the sidebar without it
-      router.replace("/")
-      router.refresh()
-    } catch {
-      toast.add({ title: "Couldn't delete teammate", type: "error" })
-      setIsDeleting(false)
+    } catch (error) {
+      if (!isRedirect(error)) {
+        toast.add({ title: "Couldn't delete teammate", type: "error" })
+        setIsDeleting(false)
+        return
+      }
     }
+    toast.add({ title: "Teammate deleted", type: "success" })
+    onDeleted()
   }
 
   return (
@@ -299,7 +321,9 @@ function DeleteBotButton({
         <AlertDialogHeader>
           <AlertDialogTitle>Delete {bot.name}?</AlertDialogTitle>
           <AlertDialogDescription>
-            This deletes the teammate and their chat. You can&apos;t undo this.
+            This deletes {bot.name}, their chat, and their computer with
+            everything saved on it. They also leave any group chats they are in.
+            You can&apos;t undo this.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

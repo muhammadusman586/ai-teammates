@@ -5,15 +5,62 @@ function key(chatId: string) {
   return `chat:pending:${chatId}`
 }
 
+export type PendingPrompt = { id: string; text: string; botId?: string }
+
+function promptKey(chatId: string) {
+  return `${key(chatId)}:prompt`
+}
+
+export function hasPendingTurn(chatId: string) {
+  try {
+    return sessionStorage.getItem(key(chatId)) !== null
+  } catch {
+    return false
+  }
+}
+
+function restorePrompt(chatId: string, messages: UIMessage[]) {
+  try {
+    const raw = sessionStorage.getItem(promptKey(chatId))
+    if (!raw) return messages
+    const prompt = JSON.parse(raw)
+    if (
+      typeof prompt?.id !== "string" ||
+      typeof prompt.text !== "string" ||
+      messages.some((message) => message.id === prompt.id)
+    ) {
+      sessionStorage.removeItem(promptKey(chatId))
+      return messages
+    }
+    const user: UIMessage = {
+      id: prompt.id,
+      role: "user",
+      metadata: { botId: prompt.botId },
+      parts: [{ type: "text", text: prompt.text }],
+    }
+    return [...messages, user]
+  } catch {
+    return messages
+  }
+}
+
 export function rememberTurn(
   chatId: string,
-  state: ReturnType<TriggerChatTransport["getSession"]> | null
+  state: ReturnType<TriggerChatTransport["getSession"]> | null,
+  prompt?: PendingPrompt
 ) {
   try {
     if (state?.isStreaming && state.activeInputSeq !== undefined) {
-      sessionStorage.setItem(key(chatId), String(state.activeInputSeq))
+      const seq = String(state.activeInputSeq)
+      if (sessionStorage.getItem(key(chatId)) !== seq) {
+        sessionStorage.removeItem(promptKey(chatId))
+        sessionStorage.setItem(key(chatId), seq)
+        if (prompt)
+          sessionStorage.setItem(promptKey(chatId), JSON.stringify(prompt))
+      }
     } else if (!state || state.isStreaming === false) {
       sessionStorage.removeItem(key(chatId))
+      sessionStorage.removeItem(promptKey(chatId))
     }
   } catch {}
 }
@@ -31,14 +78,18 @@ export async function restoreTurn(
   const seq = pending === null ? undefined : Number(pending)
   if (seq !== undefined && Number(transcript.cursors?.lastInEventId) >= seq) {
     rememberTurn(chatId, null)
-    return
+    return transcript.messages
   }
-  if (seq === undefined && transcript.messages.at(-1)?.role !== "user") return
+  if (seq === undefined && transcript.messages.at(-1)?.role !== "user")
+    return transcript.messages
   transport.setSession(chatId, {
     publicAccessToken: await mintToken(chatId),
     activeInputSeq: seq,
     isStreaming: seq === undefined ? undefined : true,
   })
+  return seq === undefined
+    ? transcript.messages
+    : restorePrompt(chatId, transcript.messages)
 }
 
 export function createTurnGuard() {

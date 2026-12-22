@@ -1,3 +1,5 @@
+import { UsersIcon } from "lucide-react"
+
 import { ChatAvatar } from "@/components/chat-avatar"
 import { cn } from "@/lib/utils"
 
@@ -30,6 +32,19 @@ export function GroupChatAvatar({
   const shown = seeds.slice(0, 3)
   const rest = seeds.length - shown.length
   const slots = SLOTS[shown.length + (rest > 0 ? 1 : 0)]
+
+  if (!seeds.length)
+    return (
+      <div
+        aria-hidden
+        className={cn(
+          "grid size-8 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground",
+          className
+        )}
+      >
+        <UsersIcon className="size-[55%]" />
+      </div>
+    )
 
   return (
     <div className={cn("relative size-8 shrink-0", className)}>

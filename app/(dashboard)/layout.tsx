@@ -1,3 +1,5 @@
+import "katex/dist/katex.min.css"
+
 import { cookies } from "next/headers"
 
 import { AppSidebar } from "@/components/app-sidebar"

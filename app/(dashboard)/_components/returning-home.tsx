@@ -90,7 +90,9 @@ export function ReturningHome({ team, recent, hasGroup }: Home) {
                         <span className="truncate text-xs text-muted-foreground">
                           {preview ||
                             (chat.kind === "group"
-                              ? "Group chat"
+                              ? bots.length
+                                ? "Group chat"
+                                : "No teammates left"
                               : bots[0]?.job)}
                         </span>
                       </span>
@@ -138,7 +140,12 @@ export function ReturningHome({ team, recent, hasGroup }: Home) {
         {team.length >= 2 && !hasGroup && (
           <div style={{ animationDelay: "240ms" }} className={rise}>
             <GroupSuggestion
-              bots={team.map(({ id, name, avatar }) => ({ id, name, avatar }))}
+              bots={team.map(({ id, name, avatar, job }) => ({
+                id,
+                name,
+                avatar,
+                job,
+              }))}
             />
           </div>
         )}

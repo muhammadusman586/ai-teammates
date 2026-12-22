@@ -4,6 +4,7 @@ import { TriggerChatTransport } from "@trigger.dev/sdk/chat"
 import { seedTranscriptCursor } from "@trigger.dev/sdk/chat/react"
 import {
   createTurnGuard,
+  hasPendingTurn,
   rememberTurn,
   restoreTurn,
 } from "@/components/chat-turn"
@@ -46,6 +47,50 @@ test("reload uses the in-flight send and the saved transcript boundary, never an
     assert.equal(session?.lastEventId, "80")
     assert.equal(session?.publicAccessToken, "fresh")
     assert.equal(session?.isStreaming, true)
+    const prompt = { id: "new", text: "same question", botId: "chosen" }
+    const history = [
+      {
+        id: "old",
+        role: "user" as const,
+        parts: [{ type: "text" as const, text: prompt.text }],
+      },
+      { id: "previous", role: "assistant" as const, parts: [] },
+    ]
+    rememberTurn("a", null)
+    rememberTurn("a", session, prompt)
+    assert.equal(hasPendingTurn("a"), true)
+    assert.equal(hasPendingTurn("b"), false)
+    const resumed = await restoreTurn(
+      transport,
+      "a",
+      { messages: history },
+      mint
+    )
+    assert.deepEqual(
+      resumed.map((m) => m.id),
+      ["old", "previous", "new"]
+    )
+    assert.deepEqual(resumed.at(-1), {
+      id: "new",
+      role: "user",
+      metadata: { botId: "chosen" },
+      parts: [{ type: "text", text: prompt.text }],
+    })
+    assert.deepEqual(
+      await restoreTurn(transport, "a", { messages: history }, mint),
+      resumed
+    )
+    assert.deepEqual(
+      await restoreTurn(transport, "a", { messages: resumed }, mint),
+      resumed
+    )
+    assert.deepEqual([...items.values()], ["12"])
+    rememberTurn("a", null)
+    assert.equal(items.size, 0)
+    rememberTurn("a", session, prompt)
+    rememberTurn("a", null)
+    assert.equal(items.size, 0)
+    rememberTurn("a", session, prompt)
     rememberTurn("a", { ...session!, isStreaming: false })
     assert.equal(items.size, 0)
     rememberTurn("c", {
