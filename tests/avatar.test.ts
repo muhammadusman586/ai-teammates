@@ -3,7 +3,7 @@ import { test } from "node:test"
 import { nanoid } from "nanoid"
 
 import { insertBotSchema } from "@/db/schema"
-import { FIRST_TEAMMATES } from "@/lib/starters"
+import { TEAMMATES } from "@/lib/starters"
 
 const bot = { name: "Ada", job: "Tutor", instructions: null }
 const accepts = (avatar: unknown) =>
@@ -11,7 +11,7 @@ const accepts = (avatar: unknown) =>
 
 test("every avatar the app generates is accepted", () => {
   for (let i = 0; i < 1000; i++) assert.ok(accepts(nanoid()))
-  for (const { avatar } of FIRST_TEAMMATES) assert.ok(accepts(avatar))
+  for (const { avatar } of TEAMMATES) assert.ok(accepts(avatar))
 })
 
 test("a missing avatar is left to the database default", () => {
