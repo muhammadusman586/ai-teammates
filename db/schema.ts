@@ -26,6 +26,7 @@ export const bots = pgTable(
 // Only user-editable fields; userId comes from the session, never the client
 export const insertBotSchema = createInsertSchema(bots, {
   name: (s) => s.trim().min(1, "Give your teammate a name.").max(50, "Keep the name to 50 characters or fewer."),
+  avatar: (s) => s.max(64, "Pick another face.").regex(/^[A-Za-z0-9_-]+$/, "Pick another face.").optional(),
   job: (s) => s.trim().min(1, "Describe the job in a few words.").max(200, "Keep the job to 200 characters or fewer."),
   instructions: (s) => s.max(4000, "Keep the instructions under 4,000 characters."),
 }).pick({ name: true, avatar: true, job: true, instructions: true });

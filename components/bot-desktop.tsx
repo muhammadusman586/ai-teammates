@@ -78,6 +78,7 @@ export function BotDesktop({
                   src={frame.src}
                   title={title}
                   allow="clipboard-read; clipboard-write"
+                  referrerPolicy="no-referrer"
                   // The trigger stands in for the preview until it's opened
                   tabIndex={open ? 0 : -1}
                   className="min-h-0 flex-1 rounded-lg max-md:rounded-none"
