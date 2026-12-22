@@ -3,7 +3,8 @@
 import { auth } from "@clerk/nextjs/server"
 import { DaytonaNotFoundError } from "@daytona/sdk"
 import { and, eq, inArray } from "drizzle-orm"
-import { refresh } from "next/cache"
+import { refresh, revalidatePath } from "next/cache"
+import { redirect } from "next/navigation"
 import type { z } from "zod"
 
 import { db } from "@/db"
@@ -78,4 +79,7 @@ export async function deleteBot(id: string) {
       }
     }
   })
+
+  revalidatePath("/", "layout")
+  redirect("/")
 }

@@ -46,6 +46,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { type bots, insertBotSchema } from "@/db/schema"
+import { isRedirect } from "@/lib/redirect"
 import { JOB_PRESETS } from "@/lib/starters"
 
 const JOB_TAGS = Object.keys(JOB_PRESETS)
@@ -267,22 +268,21 @@ function DeleteBotButton({
   bot: Bot
   onDeleted: () => void
 }) {
-  const router = useRouter()
   const [isDeleting, setIsDeleting] = useState(false)
 
   async function onDelete() {
     setIsDeleting(true)
     try {
       await deleteBot(bot.id)
-      toast.add({ title: "Teammate deleted", type: "success" })
-      onDeleted()
-      // Its chat is gone, so leave the page, then re-render the sidebar without it
-      router.replace("/")
-      router.refresh()
-    } catch {
-      toast.add({ title: "Couldn't delete teammate", type: "error" })
-      setIsDeleting(false)
+    } catch (error) {
+      if (!isRedirect(error)) {
+        toast.add({ title: "Couldn't delete teammate", type: "error" })
+        setIsDeleting(false)
+        return
+      }
     }
+    toast.add({ title: "Teammate deleted", type: "success" })
+    onDeleted()
   }
 
   return (
@@ -299,7 +299,9 @@ function DeleteBotButton({
         <AlertDialogHeader>
           <AlertDialogTitle>Delete {bot.name}?</AlertDialogTitle>
           <AlertDialogDescription>
-            This deletes the teammate and their chat. You can&apos;t undo this.
+            This deletes {bot.name}, their chat, and their computer with
+            everything saved on it. They also leave any group chats they are in.
+            You can&apos;t undo this.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
