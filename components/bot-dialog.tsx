@@ -116,12 +116,9 @@ function BotForm({
           form.setError("root", { message: result.error })
           return
         }
-        if (result.chatId) router.push(`/chats/${result.chatId}`)
+        router.push(`/chats/${result.chatId}`)
       }
-      toast.add({
-        title: bot ? "Teammate updated" : "Teammate created",
-        type: "success",
-      })
+      if (bot) toast.add({ title: "Teammate updated", type: "success" })
       onDone()
     } catch {
       toast.add({

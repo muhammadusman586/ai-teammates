@@ -3,16 +3,15 @@ import { eq, sql } from "drizzle-orm"
 
 import { db } from "@/db"
 import { chats } from "@/db/schema"
+import { previewText } from "@/lib/preview-text"
 
 export async function updateChatPreview(chatId: string, message: UIMessage) {
-  const text = message.parts
-    .filter((part) => part.type === "text")
-    .map((part) => part.text)
-    .join(" ")
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/^[#>]+\s+|\*\*|__|\x60+/gm, "")
-    .replace(/\s+/g, " ")
-    .trim()
+  const text = previewText(
+    message.parts
+      .filter((part) => part.type === "text")
+      .map((part) => part.text)
+      .join("\n\n")
+  )
 
   const preview = Array.from(text).slice(0, 120).join("")
   await db
