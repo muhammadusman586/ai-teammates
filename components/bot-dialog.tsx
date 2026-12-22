@@ -46,17 +46,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { type bots, insertBotSchema } from "@/db/schema"
+import { JOB_PRESETS } from "@/lib/starters"
 
-const JOB_PRESETS: Record<string, string> = {
-  "Research assistant":
-    "Answer briefly, cite sources, and ask before running anything destructive.",
-  "Code reviewer":
-    "Point out bugs, security issues, and unclear code first. Suggest concrete fixes and skip style nitpicks.",
-  "Writing editor":
-    "Tighten wording and fix grammar while keeping my voice. Explain big changes in one line each.",
-  Tutor:
-    "Explain step by step with simple examples. Ask a quick question to check I understood before moving on.",
-}
 const JOB_TAGS = Object.keys(JOB_PRESETS)
 
 type Bot = Pick<
@@ -93,6 +84,7 @@ export function BotDialog({
 }
 
 function BotForm({ bot, onDone }: { bot?: Bot; onDone: () => void }) {
+  const router = useRouter()
   const form = useForm({
     resolver: zodResolver(insertBotSchema),
     defaultValues: {
@@ -112,6 +104,7 @@ function BotForm({ bot, onDone }: { bot?: Bot; onDone: () => void }) {
           form.setError("root", { message: result.error })
           return
         }
+        if (result.chatId) router.push(`/chats/${result.chatId}`)
       }
       toast.add({
         title: bot ? "Teammate updated" : "Teammate created",

@@ -20,6 +20,7 @@ import {
   ConversationScrollButton,
 } from "@/components/ai-elements/conversation"
 import { ChatAvatar } from "@/components/chat-avatar"
+import { ChatEmpty, type Teammate } from "@/components/chat-empty"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
@@ -56,8 +57,12 @@ import type { chatAgent, ChatUiMessage } from "@/trigger/chat"
 export function Chat({
   chatId,
   bots,
+  teammate,
+  draft,
 }: {
   chatId: string
+  teammate?: Teammate
+  draft?: string
   // The group's bots to pick from; empty for a direct chat
   bots: BotListItem[]
 }) {
@@ -78,6 +83,8 @@ export function Chat({
       initialMessages={messages}
       transport={transport}
       bots={bots}
+      teammate={teammate}
+      draft={draft}
     />
   )
 }
@@ -87,13 +94,17 @@ function ChatView({
   initialMessages,
   transport,
   bots,
+  teammate,
+  draft,
 }: {
   chatId: string
+  teammate?: Teammate
+  draft?: string
   initialMessages: UIMessage[]
   transport: ReturnType<typeof useTriggerChatTransport>
   bots: BotListItem[]
 }) {
-  const [input, setInput] = useState("")
+  const [input, setInput] = useState(draft ?? "")
   const [botId, setBotId] = useState(bots[0]?.id)
   const { messages, sendMessage, status, stop, error, regenerate } =
     useChat<ChatUiMessage>({
@@ -138,6 +149,9 @@ function ChatView({
     <div className="flex min-h-0 flex-1 flex-col">
       <Conversation>
         <ConversationContent className="mx-auto w-full max-w-3xl">
+          {messages.length === 0 && teammate && (
+            <ChatEmpty teammate={teammate} onPick={setInput} />
+          )}
           {messages.map((message) => {
             // Only group chats pass bots, so direct chats keep the plain layout
             const bot = bots.find((b) => b.id === message.metadata?.botId)
