@@ -48,7 +48,7 @@ export function ChatHeader({
           render={
             <Link
               href={
-                desktopOpen ? `/chats/${chat.id}` : `/chats/${chat.id}?desktop`
+                desktopOpen ? `/chats/${chat.id}` : `/chats/${chat.id}?desktop=1`
               }
               scroll={false}
             />
