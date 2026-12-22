@@ -4,6 +4,8 @@ function limit(value: string | undefined, fallback: number) {
 }
 
 export const limits = {
+  files: 5,
+  fileBytes: 4_000_000,
   bots: limit(process.env.MAX_BOTS_PER_USER, 5),
   userMessages: limit(process.env.MAX_MESSAGES_PER_USER_24H, 30),
   appMessages: limit(process.env.MAX_MESSAGES_PER_DAY, 300),
