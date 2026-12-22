@@ -1,6 +1,6 @@
 import { nanoid } from "nanoid";
-import { relations } from "drizzle-orm";
-import { index, pgEnum, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import { relations, sql } from "drizzle-orm";
+import { check, index, pgEnum, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -75,8 +75,32 @@ export const chatMembers = pgTable(
   (t) => [primaryKey({ columns: [t.chatId, t.botId] }), index("chat_members_bot_id_idx").on(t.botId)]
 );
 
+export const botMemories = pgTable(
+  "bot_memories",
+  {
+    id: text()
+      .primaryKey()
+      .$defaultFn(() => nanoid()),
+    botId: text("bot_id")
+      .notNull()
+      .references(() => bots.id, { onDelete: "cascade" }),
+    text: text().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("bot_memories_bot_id_idx").on(t.botId),
+    check("bot_memories_text_length", sql`char_length(${t.text}) between 1 and 200`),
+  ]
+);
+
 export const botsRelations = relations(bots, ({ many }) => ({
   memberships: many(chatMembers),
+  memories: many(botMemories),
+}));
+
+export const botMemoriesRelations = relations(botMemories, ({ one }) => ({
+  bot: one(bots, { fields: [botMemories.botId], references: [bots.id] }),
 }));
 
 export const chatsRelations = relations(chats, ({ many }) => ({
