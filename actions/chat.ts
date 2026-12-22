@@ -32,15 +32,26 @@ export async function startChatSession({ chatId }: { chatId: string }) {
 
 export async function mintChatAccessToken(chatId: string) {
   await assertChatOwner(chatId)
+  return chatToken(chatId)
+}
+
+function chatToken(chatId: string) {
   return triggerAuth.createPublicToken({
     scopes: { read: { sessions: chatId }, write: { sessions: chatId } },
     expirationTime: "1h",
   })
 }
 
-export async function loadTranscript({ chatId }: { chatId: string }) {
+export async function loadTranscript(
+  { chatId }: { chatId: string },
+  pending = false
+) {
   await assertChatOwner(chatId)
-  return load({ chatId })
+  const [transcript, token] = await Promise.all([
+    load({ chatId }),
+    pending ? chatToken(chatId).catch(() => undefined) : undefined,
+  ])
+  return { transcript, token }
 }
 
 export async function createGroupChat(

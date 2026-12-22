@@ -5,7 +5,7 @@ import {
   useLoadTranscript,
   useTriggerChatTransport,
 } from "@trigger.dev/sdk/chat/react"
-import { isToolUIPart, type UIMessage } from "ai"
+import { isToolUIPart } from "ai"
 import { ForwardIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useRef, useState } from "react"
@@ -22,6 +22,8 @@ import {
 } from "@/components/ai-elements/conversation"
 import {
   createTurnGuard,
+  hasPendingTurn,
+  type PendingPrompt,
   rememberTurn,
   restoreTurn,
 } from "@/components/chat-turn"
@@ -66,62 +68,37 @@ export function Chat({
   // The group's bots to pick from; empty for a direct chat
   bots: BotListItem[]
 }) {
+  const pending = useRef<PendingPrompt | undefined>(undefined)
+  const resuming = useRef(false)
   const transport = useTriggerChatTransport<typeof chatAgent>({
     task: "chat",
-    onSessionChange: rememberTurn,
+    onSessionChange: (id, state) => rememberTurn(id, state, pending.current),
     accessToken: ({ chatId }) => mintChatAccessToken(chatId),
     startSession: ({ chatId }) => startChatSession({ chatId }),
   })
-  const { messages, isLoading, error } = useLoadTranscript(
+  const {
+    messages: initialMessages,
+    isLoading,
+    error: loadError,
+  } = useLoadTranscript(
     chatId,
     async (params) => {
-      const transcript = await loadTranscript(params)
-      await restoreTurn(
+      const { transcript, token } = await loadTranscript(
+        params,
+        hasPendingTurn(params.chatId)
+      )
+      const messages = await restoreTurn(
         transport,
         params.chatId,
         transcript,
-        mintChatAccessToken
+        async (id) => token ?? mintChatAccessToken(id)
       )
-      return transcript
+      resuming.current = Boolean(transport.getSession(params.chatId))
+      return { ...transcript, messages }
     },
     { transport }
   )
 
-  // useChat takes its initial messages once, so mount it only after the transcript loads
-  if (isLoading) return null
-  if (error)
-    return (
-      <p role="alert" className="p-4 text-sm">
-        Couldn’t load this chat. Please reload.
-      </p>
-    )
-  return (
-    <ChatView
-      chatId={chatId}
-      initialMessages={messages}
-      transport={transport}
-      bots={bots}
-      teammate={teammate}
-      draft={draft}
-    />
-  )
-}
-
-function ChatView({
-  chatId,
-  initialMessages,
-  transport,
-  bots,
-  teammate,
-  draft,
-}: {
-  chatId: string
-  teammate?: Teammate
-  draft?: string
-  initialMessages: UIMessage[]
-  transport: ReturnType<typeof useTriggerChatTransport>
-  bots: BotListItem[]
-}) {
   const [input, setInput] = useState(draft ?? "")
   const router = useRouter()
   const [selected, setBotId] = useState(bots[0]?.id)
@@ -129,14 +106,15 @@ function ChatView({
   const [sendError, setSendError] = useState("")
   const [checking, setChecking] = useState(false)
   const [sendOnce] = useState(createTurnGuard)
-  const resuming = useRef(Boolean(transport.getSession(chatId)))
   const { messages, sendMessage, status, stop, error, regenerate } =
     useChat<ChatUiMessage>({
-      id: chatId,
+      id: isLoading ? undefined : chatId,
       messages: initialMessages as ChatUiMessage[],
       transport,
-      resume: true,
-      onFinish: () => {
+      resume: !isLoading && !loadError,
+      onFinish: ({ isDisconnect }) => {
+        pending.current = undefined
+        if (!isDisconnect) rememberTurn(chatId, null)
         resuming.current = false
         router.refresh()
       },
@@ -170,7 +148,7 @@ function ChatView({
   }
 
   async function handleSubmit(message: PromptInputMessage) {
-    if (busy || !message.text.trim()) return
+    if (isLoading || loadError || busy || !message.text.trim()) return
     return sendOnce(async () => {
       setSendError("")
       try {
@@ -193,8 +171,15 @@ function ChatView({
           url.searchParams.delete("draft")
           window.history.replaceState(null, "", url)
         }
+        const id = crypto.randomUUID()
+        pending.current = { id, text: message.text, botId }
         await sendMessage(
-          { text: message.text, metadata: { botId } },
+          {
+            id,
+            role: "user",
+            parts: [{ type: "text", text: message.text }],
+            metadata: { botId },
+          },
           { metadata: { botId } }
         )
       } catch {
@@ -206,6 +191,7 @@ function ChatView({
   }
 
   function stopReply() {
+    pending.current = undefined
     rememberTurn(chatId, null)
     if (resuming.current) {
       void transport.stopGeneration(chatId).then((sent) => {
@@ -220,7 +206,20 @@ function ChatView({
     <div className="flex min-h-0 flex-1 flex-col">
       <Conversation>
         <ConversationContent className="mx-auto w-full max-w-3xl">
-          {messages.length === 0 && teammate && (
+          {isLoading && (
+            <p
+              role="status"
+              className="flex items-center gap-2 text-sm text-muted-foreground"
+            >
+              <Spinner className="size-3.5" /> Loading messages…
+            </p>
+          )}
+          {loadError && (
+            <p role="alert" className="text-sm">
+              Couldn’t load this chat. Please reload.
+            </p>
+          )}
+          {!isLoading && !loadError && messages.length === 0 && teammate && (
             <ChatEmpty teammate={teammate} onPick={setInput} />
           )}
           {messages.map((message) => {
@@ -346,7 +345,9 @@ function ChatView({
             <PromptInputSubmit
               status={status === "error" ? "ready" : status}
               onStop={stopReply}
-              disabled={checking || (!input.trim() && !busy)}
+              disabled={
+                isLoading || !!loadError || checking || (!input.trim() && !busy)
+              }
               className="ms-auto"
             />
           </PromptInputFooter>
