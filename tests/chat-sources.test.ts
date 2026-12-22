@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { MessageResponse } from "@/components/ai-elements/message"
 import { ChatSources, citedText } from "@/components/chat-sources"
 import { ChatSteps } from "@/components/chat-steps"
+import { previewText } from "@/lib/preview-text"
 
 function citation(url: string, endIndex: number) {
   return {
@@ -102,4 +103,40 @@ test("search steps are named without claiming computer access", () => {
   )
   assert.match(html, /Searched the web · 1 step/)
   assert.doesNotMatch(html, /computer|web_search/)
+})
+
+test("raw source markers never show in replies or previews", () => {
+  const marker =
+    "\uE200cite\uE202turn337858search1\uE202turn494717search0\uE201"
+  const text = `Released **December 8**. ${marker} That is 9 days.`
+  assert.equal(
+    citedText({ type: "text", text }),
+    "Released **December 8**. That is 9 days."
+  )
+  assert.equal(previewText(text), "Released December 8. That is 9 days.")
+  assert.equal(
+    citedText({ type: "text", text: "Still typing \uE200cite\uE202turn3" }),
+    "Still typing"
+  )
+  assert.equal(
+    citedText({
+      type: "text",
+      text: `First. ${marker} Second.`,
+      citations: [citation("https://example.org/first", 6)],
+    }),
+    "First. [example.org](<https://example.org/first>) Second."
+  )
+})
+
+test("uncited sources are limited to the first five", () => {
+  const html = renderToStaticMarkup(
+    createElement(ChatSources, {
+      parts: Array.from({ length: 12 }, (_, index) => ({
+        type: "source-url" as const,
+        sourceId: String(index),
+        url: `https://example.org/${index}`,
+      })),
+    })
+  )
+  assert.equal(html.match(/href=/g)?.length, 5)
 })

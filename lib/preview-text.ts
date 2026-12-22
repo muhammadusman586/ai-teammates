@@ -1,3 +1,5 @@
+import { withoutSourceMarkers } from "@/lib/source-markers"
+
 const fence =
   /^ {0,3}(`{3,}|~{3,})[^\n]*\n([\s\S]*?)(?:^ {0,3}\1[^\n]*$|$(?![\s\S]))/gm
 const codeSpan = /(?<!`)(`+)(?!`)([\s\S]*?[^`])\1(?!`)/g
@@ -13,7 +15,7 @@ export function previewText(text: string) {
   const keep = (_: string, __: string, body: string) =>
     `\uE000${code.push(body.replace(/\\(?=[[\]()])/g, "")) - 1}\uE000`
 
-  let plain = text
+  let plain = withoutSourceMarkers(text)
     .slice(0, 4000)
     .replace(/\uE000/g, "")
     .replace(fence, keep)

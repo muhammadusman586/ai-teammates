@@ -1,5 +1,9 @@
 import type { TextUIPart, UIMessage } from "ai"
 
+import { withoutSourceMarkers } from "@/lib/source-markers"
+
+const UNCITED_LIMIT = 5
+
 function webUrl(value: string) {
   const url = URL.parse(value)
   if (
@@ -13,7 +17,7 @@ function webUrl(value: string) {
 }
 
 export function citedText({ text, citations }: TextUIPart) {
-  if (!citations?.length) return text
+  if (!citations?.length) return withoutSourceMarkers(text)
   const links = new Map<number, Set<string>>()
   for (const { source, endIndex } of citations) {
     if (source.sourceType !== "url") continue
@@ -27,7 +31,7 @@ export function citedText({ text, citations }: TextUIPart) {
   for (const [index, group] of [...links].sort(([a], [b]) => b - a)) {
     text = text.slice(0, index) + [...group].join("") + text.slice(index)
   }
-  return text
+  return withoutSourceMarkers(text)
 }
 
 export function ChatSources({ parts }: { parts: UIMessage["parts"] }) {
@@ -46,15 +50,17 @@ export function ChatSources({ parts }: { parts: UIMessage["parts"] }) {
       }
     }
   }
-  const sources = cited.size ? cited : retrieved
-  if (!sources.size) return null
+  const sources = cited.size
+    ? [...cited]
+    : [...retrieved].slice(0, UNCITED_LIMIT)
+  if (!sources.length) return null
   return (
     <nav
       aria-label="Sources"
       className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs"
     >
       <span className="text-muted-foreground">Sources</span>
-      {[...sources].map(([href, label]) => (
+      {sources.map(([href, label]) => (
         <a
           key={href}
           href={href}
