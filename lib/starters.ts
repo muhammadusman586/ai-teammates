@@ -9,11 +9,63 @@ export const JOB_PRESETS: Record<string, string> = {
     "Explain step by step with simple examples. Ask a quick question to check I understood before moving on.",
 }
 
-export const FIRST_TEAMMATES = [
-  { name: "Ada", avatar: "ada-reviewer", job: "Code reviewer" },
-  { name: "Edie", avatar: "edie-editor", job: "Writing editor" },
-  { name: "Sage", avatar: "sage-tutor", job: "Tutor" },
-].map((t) => ({ ...t, instructions: JOB_PRESETS[t.job] }))
+export const TEAMMATES = [
+  {
+    id: "ada",
+    name: "Ada",
+    job: "Project planner",
+    instructions:
+      "Turn every goal into short steps. Put the riskiest one first and ask before you assume.",
+  },
+  {
+    id: "rex",
+    name: "Rex",
+    job: "Software engineer",
+    instructions:
+      "Write small scripts and test them before you reply. Explain each one in two sentences.",
+  },
+  {
+    id: "mia",
+    name: "Mia",
+    job: "Data analyst",
+    instructions:
+      "Work in Python. Show the main number first, then how you got it, and flag anything that looks off.",
+  },
+  {
+    id: "juno",
+    name: "Juno",
+    job: "Writing editor",
+    instructions: JOB_PRESETS["Writing editor"],
+  },
+  {
+    id: "otto",
+    name: "Otto",
+    job: "Code reviewer",
+    instructions: JOB_PRESETS["Code reviewer"],
+  },
+  {
+    id: "lena",
+    name: "Lena",
+    job: "Tutor",
+    instructions: JOB_PRESETS.Tutor,
+  },
+].map((t) => ({ ...t, avatar: t.name }))
+
+export type Teammate = (typeof TEAMMATES)[number]
+
+type Param = string | string[] | undefined
+
+export function findTeammate(id: Param) {
+  return TEAMMATES.find((t) => t.id === id)
+}
+
+export function hireRedirect(page: string, hire: Param, signedIn: boolean) {
+  if (hire === undefined) return undefined
+  const teammate = findTeammate(hire)
+  const home = teammate ? `/?hire=${teammate.id}` : "/"
+  if (signedIn) return home
+  return teammate ? `${page}?redirect_url=${encodeURIComponent(home)}` : page
+}
 
 const TASKS = {
   code: [
@@ -30,6 +82,16 @@ const TASKS = {
     "Explain recursion with a simple example",
     "Quiz me on SQL joins, one question at a time",
     "Teach me how compound interest works",
+  ],
+  data: [
+    "Find the average and any outliers in these numbers:\n\n",
+    "Make sample sales data and show me the monthly trend",
+    "Turn this list into a table with totals:\n\n",
+  ],
+  planning: [
+    "Break this goal into steps:\n\n",
+    "Plan a two-week project to launch a small app",
+    "What could go wrong with this plan?\n\n",
   ],
   research: [
     "Compare SQL and NoSQL for a small app",
@@ -48,6 +110,8 @@ function kindOf(job: string): keyof typeof TASKS {
   if (/(code|review|develop|engineer|program)/.test(text)) return "code"
   if (/(writ|edit|copy|proofread)/.test(text)) return "writing"
   if (/(tutor|teach|coach|learn)/.test(text)) return "tutor"
+  if (/data/.test(text)) return "data"
+  if (/plan/.test(text)) return "planning"
   if (/(research|analy)/.test(text)) return "research"
   return "general"
 }

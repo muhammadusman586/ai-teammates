@@ -4,11 +4,12 @@ import { test } from "node:test"
 import {
   draftHref,
   examplesFor,
-  FIRST_TEAMMATES,
-  JOB_PRESETS,
+  findTeammate,
+  hireRedirect,
   once,
   pickStarters,
   readDraft,
+  TEAMMATES,
 } from "../lib/starters"
 
 const member = (chatId: string, job: string) => ({
@@ -18,13 +19,45 @@ const member = (chatId: string, job: string) => ({
   job,
 })
 
-test("first teammates carry the preset instructions", () => {
+test("ready-made teammates are complete and unique", () => {
   assert.deepEqual(
-    FIRST_TEAMMATES.map((t) => t.job),
-    ["Code reviewer", "Writing editor", "Tutor"]
+    TEAMMATES.map((t) => t.id),
+    ["ada", "rex", "mia", "juno", "otto", "lena"]
   )
-  for (const t of FIRST_TEAMMATES)
-    assert.equal(t.instructions, JOB_PRESETS[t.job])
+  assert.equal(new Set(TEAMMATES.map((t) => t.avatar)).size, TEAMMATES.length)
+  for (const t of TEAMMATES) {
+    assert.ok(t.name && t.job && t.instructions)
+    assert.doesNotMatch(t.instructions, /https?:|www\.|website|browse/i)
+  }
+})
+
+test("only known teammate ids are accepted", () => {
+  assert.equal(findTeammate("ada")?.name, "Ada")
+  for (const id of [
+    undefined,
+    "",
+    "ADA",
+    "bob",
+    "__proto__",
+    "https://evil.example",
+    ["ada", "rex"],
+  ])
+    assert.equal(findTeammate(id), undefined)
+})
+
+test("the chosen teammate survives sign-up and sign-in", () => {
+  const url = new URL(hireRedirect("/sign-up", "ada", false) ?? "", "http://x")
+  assert.equal(url.pathname, "/sign-up")
+  assert.equal(url.searchParams.get("redirect_url"), "/?hire=ada")
+  assert.equal(url.searchParams.has("hire"), false)
+  assert.equal(hireRedirect("/sign-in", "rex", true), "/?hire=rex")
+})
+
+test("unknown ids are dropped and plain visits are left alone", () => {
+  assert.equal(hireRedirect("/sign-up", "//evil.example", false), "/sign-up")
+  assert.equal(hireRedirect("/sign-up", "bob", true), "/")
+  assert.equal(hireRedirect("/sign-up", undefined, false), undefined)
+  assert.equal(hireRedirect("/sign-up", undefined, true), undefined)
 })
 
 test("every job gets three examples and none needs the web", () => {
@@ -34,6 +67,7 @@ test("every job gets three examples and none needs the web", () => {
     "Tutor",
     "Research assistant",
     "Chef",
+    ...TEAMMATES.map((t) => t.job),
   ]) {
     const examples = examplesFor(job)
     assert.equal(examples.length, 3)
