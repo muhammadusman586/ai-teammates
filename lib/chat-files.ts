@@ -15,6 +15,26 @@ export const fileName = z
       new TextEncoder().encode(name).length <= 220
   )
 
+export function cleanName(name: string) {
+  const plain = name
+    .normalize("NFC")
+    .replace(/\s+/gu, " ")
+    .replace(/[^\p{L}\p{N}\p{M} ._()+-]/gu, "-")
+    .replace(/\.{2,}/g, ".")
+    .replace(/^[^\p{L}\p{N}]+/u, "")
+    .replace(/[. ]+$/, "")
+  const dot = plain.lastIndexOf(".")
+  const end = dot > 0 && plain.length - dot <= 12 ? plain.slice(dot) : ""
+  const stem = [...plain.slice(0, plain.length - end.length)]
+  while (
+    stem.length + end.length > 90 ||
+    new TextEncoder().encode(stem.join("") + end).length > 200
+  )
+    stem.pop()
+  const short = (stem.join("") + end).replace(/[. ]+$/, "")
+  return fileName.safeParse(short).success ? short : `file-${short}`
+}
+
 export const fileRef = z.object({
   id: z.uuid(),
   name: fileName,

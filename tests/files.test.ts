@@ -37,7 +37,7 @@ const sandbox = await import("@/lib/sandbox-files")
 const { handleFiles } = await import("@/lib/chat-files-handler")
 const { limits } = await import("@/lib/usage-limits")
 const { bots, chatMembers, chats } = schema
-const { fileContext, fileError, fileName, missing, tooLarge } = files
+const { cleanName, fileContext, fileError, fileName, missing, tooLarge } = files
 const { downloadFile, shareFile, TransferError, uploadFile } = sandbox
 type Computer = import("@/lib/sandbox-files").Computer
 
@@ -583,4 +583,27 @@ test("a download of a file that is gone says so, and a failing computer says it 
   )
   assert.equal(down.status, 503)
   assert.deepEqual(await down.json(), { error: files.waking })
+})
+
+test("everyday names are cleaned instead of refused", () => {
+  assert.equal(cleanName("report (v2).pdf"), "report (v2).pdf")
+  assert.equal(cleanName("John's CV.pdf"), "John-s CV.pdf")
+  assert.equal(
+    cleanName("Screenshot 2026-12-22 at 4.24.10\u202fPM.png"),
+    "Screenshot 2026-12-22 at 4.24.10 PM.png"
+  )
+  assert.equal(cleanName("con.txt"), "file-con.txt")
+  assert.ok(cleanName("a".repeat(300) + ".pdf").endsWith(".pdf"))
+  for (const name of [
+    "",
+    "...",
+    "🙂.png",
+    ".env",
+    "../../etc/passwd",
+    "رپورٹ.pdf",
+    "報".repeat(200) + ".docx",
+    "a".repeat(89) + ". b",
+    "x\ny$(id)`.txt",
+  ])
+    assert.ok(fileName.safeParse(cleanName(name)).success, name)
 })

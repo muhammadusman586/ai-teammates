@@ -33,7 +33,7 @@ import {
   DownloadCard,
   upload,
 } from "@/components/chat-files"
-import { attachments, fileError, waking } from "@/lib/chat-files"
+import { attachments, cleanName, fileError, waking } from "@/lib/chat-files"
 import { useRunWait } from "@/components/chat-offline"
 import { OfflineNotice } from "@/components/offline-notice"
 import { isChatMember } from "@/queries/chat-member"
@@ -186,7 +186,12 @@ export function Chat({
 
   function addFiles(incoming: File[]) {
     if (locked || checking) return
-    const next = [...files, ...incoming]
+    const next = [
+      ...files,
+      ...incoming.map(
+        (file) => new File([file], cleanName(file.name), { type: file.type })
+      ),
+    ]
     const error = fileError(next)
     setSendError(error ?? "")
     if (!error) setFiles(next)
