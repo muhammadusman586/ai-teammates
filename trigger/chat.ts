@@ -28,6 +28,12 @@ export type ChatUiMessage = UIMessage<
   InferUITools<typeof tools>
 >
 
+async function savePreview(...args: Parameters<typeof updateChatPreview>) {
+  await updateChatPreview(...args).catch((error) =>
+    console.error("Could not update the chat preview", error)
+  )
+}
+
 // No `storage` set: the platform's default transcript storage keeps each conversation, keyed by chatId
 export const chatAgent = chat.agent({
   id: "chat",
@@ -85,7 +91,7 @@ export const chatAgent = chat.agent({
       throw new Error(`usage:${limit.scope}:${limit.retryAt.getTime()}`)
 
     const prompt = uiMessages.at(-1)
-    if (prompt?.role === "user") await updateChatPreview(chatId, prompt)
+    if (prompt?.role === "user") await savePreview(chatId, prompt)
 
     team.kind = found.kind
     team.name = found.name
@@ -115,7 +121,7 @@ export const chatAgent = chat.agent({
       finishReason !== "error" &&
       responseMessage?.role === "assistant"
     ) {
-      await updateChatPreview(chatId, responseMessage)
+      await savePreview(chatId, responseMessage)
     }
   },
   // streamText from the run argument, not from "ai", so the managed options apply

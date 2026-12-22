@@ -15,14 +15,15 @@ import {
 } from "@/components/ui/resizable"
 import { Skeleton } from "@/components/ui/skeleton"
 import { getDesktopUrl } from "@/lib/daytona"
+import { readDraft } from "@/lib/starters"
 import { getChat } from "@/queries/chats"
 
 export default async function Page(props: PageProps<"/chats/[chatId]">) {
   const { chatId } = await props.params
   const chat = await getChat(chatId)
   if (!chat) notFound()
-  const desktopOpen =
-    chat.kind === "direct" && (await props.searchParams).desktop === "1"
+  const query = await props.searchParams
+  const desktopOpen = chat.kind === "direct" && query.desktop === "1"
   const bot = chat.members[0]?.bot
 
   return (
@@ -36,6 +37,12 @@ export default async function Page(props: PageProps<"/chats/[chatId]">) {
         <Chat
           key={chatId}
           chatId={chatId}
+          draft={readDraft(query.draft)}
+          teammate={
+            chat.kind === "direct" && bot
+              ? { name: bot.name, avatar: bot.avatar, job: bot.job }
+              : undefined
+          }
           // Only groups pick who answers; a direct chat always gets its one bot
           bots={
             chat.kind === "group"

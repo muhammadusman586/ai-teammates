@@ -17,7 +17,7 @@ export function PageHeader({
     >
       <SidebarTrigger
         aria-label="Open menu"
-        className="-ms-2 size-9 md:hidden"
+        className="-ms-2 size-11 md:hidden"
       />
       {children}
     </header>
