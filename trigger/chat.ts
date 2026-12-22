@@ -20,6 +20,7 @@ import { limits } from "@/lib/usage-limits"
 import { beat } from "./beat"
 import { computer, computerTools } from "./computer"
 import { fileTools } from "./files"
+import { replayableHistory } from "./history"
 import { memoryTools } from "./memory"
 import { currentBot, instructionsFor, team, teamTools } from "./team"
 import { webSearch, searchStep } from "./web-search"
@@ -170,7 +171,7 @@ export const chatAgent = chat.agent({
     const firstBotId = team.botId
     return streamText({
       model: openai("gpt-6.1-sol"),
-      messages,
+      messages: replayableHistory(messages),
       tools,
       maxRetries: 0,
       prepareStep: ({ steps }) => ({
