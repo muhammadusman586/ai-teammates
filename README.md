@@ -143,6 +143,7 @@ Open [http://localhost:3000](http://localhost:3000), sign up and create your fir
 | `npm run build` / `npm start` | Production build and server           |
 | `npm run lint`                | ESLint                                |
 | `npm run typecheck`           | `tsc --noEmit`                        |
+| `npm test`                    | Usage-limit tests (local Postgres)    |
 | `npm run format`              | Prettier                              |
 | `npm run db:push`             | Apply `db/schema.ts` to the database  |
 | `npm run db:studio`           | Open Drizzle Studio                   |
