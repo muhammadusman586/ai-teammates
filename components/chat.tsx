@@ -27,6 +27,8 @@ import {
   rememberTurn,
   restoreTurn,
 } from "@/components/chat-turn"
+import { useRunWait } from "@/components/chat-offline"
+import { OfflineNotice } from "@/components/offline-notice"
 import { isChatMember } from "@/queries/chat-member"
 import { ChatAvatar } from "@/components/chat-avatar"
 import { ChatEmpty, type Teammate } from "@/components/chat-empty"
@@ -135,6 +137,7 @@ export function Chat({
             ? part.state === "output-available"
             : isToolUIPart(part))
       ))
+  const wait = useRunWait(chatId, thinking)
   const prompt =
     error &&
     error.message !== "teammate-unavailable" &&
@@ -148,6 +151,20 @@ export function Chat({
         ? regenerate(options)
         : sendMessage({ ...prompt, messageId: prompt.id }, options)
     )
+  }
+
+  function resend() {
+    const user = messages.findLast((message) => message.role === "user")
+    if (!user) return
+    pending.current = undefined
+    rememberTurn(chatId, null)
+    return sendOnce(async () => {
+      await stop()
+      await sendMessage(
+        { ...user, messageId: user.id },
+        { metadata: user.metadata }
+      )
+    })
   }
 
   async function handleSubmit(message: PromptInputMessage) {
@@ -292,7 +309,8 @@ export function Chat({
               </Message>
             )
           })}
-          {thinking && (
+          <OfflineNotice wait={wait} onRetry={resend} />
+          {thinking && !wait && (
             <p
               role="status"
               className="flex items-center gap-2 text-sm text-muted-foreground"

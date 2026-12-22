@@ -1,13 +1,14 @@
 "use server"
 
 import { auth } from "@clerk/nextjs/server"
-import { auth as triggerAuth } from "@trigger.dev/sdk"
+import { auth as triggerAuth, runs } from "@trigger.dev/sdk"
 import { chat, defaultStorage } from "@trigger.dev/sdk/ai"
 import { and, eq } from "drizzle-orm"
 import { refresh, revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import type { z } from "zod"
 
+import { runWait } from "@/components/chat-wait"
 import { db } from "@/db"
 import { createGroup, deleteGroup, updateGroup } from "@/db/groups"
 import { chats, insertGroupChatSchema } from "@/db/schema"
@@ -23,7 +24,9 @@ async function assertChatOwner(chatId: string) {
   if (!chat) throw new Error("Chat not found")
 }
 
-const start = chat.createStartSessionAction<typeof chatAgent>("chat")
+const start = chat.createStartSessionAction<typeof chatAgent>("chat", {
+  triggerConfig: { ttl: "1d" },
+})
 const load = chat.createLoadTranscriptAction(defaultStorage)
 
 // Only chatId is taken from the client, so it can't set trigger config, metadata or tags
@@ -35,6 +38,12 @@ export async function startChatSession({ chatId }: { chatId: string }) {
 export async function mintChatAccessToken(chatId: string) {
   await assertChatOwner(chatId)
   return chatToken(chatId)
+}
+
+export async function chatRunState({ chatId }: { chatId: string }) {
+  await assertChatOwner(chatId)
+  const page = await runs.list({ tag: `chat:${chatId}`, limit: 1 })
+  return runWait(page.data[0]?.status)
 }
 
 function chatToken(chatId: string) {
