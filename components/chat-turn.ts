@@ -32,6 +32,18 @@ export function resendPrompt<
   }
 }
 
+export function savedReply<T extends UIMessage>(current: T[], saved: T[]) {
+  const at = current.findLastIndex((message) => message.role === "user")
+  const answered = current
+    .slice(at + 1)
+    .some((message) => message.parts.some((part) => part.type !== "step-start"))
+  if (at < 0 || answered) return current
+  const from = saved.findIndex((message) => message.id === current[at].id)
+  return from >= 0 && saved.slice(from + 1).some((m) => m.role === "assistant")
+    ? saved
+    : current
+}
+
 function promptKey(chatId: string) {
   return `${key(chatId)}:prompt`
 }
