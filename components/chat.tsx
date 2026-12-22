@@ -28,6 +28,7 @@ import {
   rememberTurn,
   restoreTurn,
   resendPrompt,
+  savedReply,
 } from "@/components/chat-turn"
 import {
   AttachButton,
@@ -122,19 +123,26 @@ export function Chat({
   const [sendError, setSendError] = useState("")
   const [checking, setChecking] = useState(false)
   const [sendOnce] = useState(createTurnGuard)
-  const { messages, sendMessage, status, stop, error, regenerate } =
-    useChat<ChatUiMessage>({
-      id: isLoading ? undefined : chatId,
-      messages: initialMessages as ChatUiMessage[],
-      transport,
-      resume: !isLoading && !loadError,
-      onFinish: ({ isDisconnect }) => {
-        pending.current = undefined
-        if (!isDisconnect) rememberTurn(chatId, null)
-        resuming.current = false
-        router.refresh()
-      },
-    })
+  const {
+    messages,
+    sendMessage,
+    setMessages,
+    status,
+    stop,
+    error,
+    regenerate,
+  } = useChat<ChatUiMessage>({
+    id: isLoading ? undefined : chatId,
+    messages: initialMessages as ChatUiMessage[],
+    transport,
+    resume: !isLoading && !loadError,
+    onFinish: ({ isDisconnect }) => {
+      pending.current = undefined
+      if (!isDisconnect) rememberTurn(chatId, null)
+      resuming.current = false
+      router.refresh()
+    },
+  })
 
   const busy = status === "submitted" || status === "streaming"
   const last = messages.at(-1)
@@ -174,6 +182,10 @@ export function Chat({
       const { pending: prompt, message, options } = resendPrompt(user)
       pending.current = prompt
       await sendMessage(message, options)
+      const { transcript } = await loadTranscript({ chatId })
+      setMessages((current) =>
+        savedReply(current, transcript.messages as ChatUiMessage[])
+      )
     }, stop)
   }
 
